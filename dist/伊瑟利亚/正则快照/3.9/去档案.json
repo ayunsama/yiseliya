@@ -1,0 +1,21 @@
+{
+ "disabled": false,
+ "findRegex": "<Memory>[\\s\\S]*?</Memory>",
+ "id": "0fd1f473-8f96-4d53-9194-df61e128f2e3",
+ "markdownOnly": true,
+ "maxDepth": null,
+ "minDepth": null,
+ "placement": [
+  1,
+  2
+ ],
+ "promptOnly": true,
+ "replaceString": "",
+ "runOnEdit": true,
+ "scriptName": "去档案",
+ "substituteRegex": 0,
+ "trimStrings": [
+  "<",
+  ">"
+ ]
+}

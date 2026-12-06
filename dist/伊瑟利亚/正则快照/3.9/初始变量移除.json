@@ -1,0 +1,18 @@
+{
+ "disabled": false,
+ "findRegex": "<initvar>[\\s\\S]*?</initvar>",
+ "id": "9929b3af-5bd6-4d2d-9488-544da07edbc9",
+ "markdownOnly": true,
+ "maxDepth": null,
+ "minDepth": null,
+ "placement": [
+  1,
+  2
+ ],
+ "promptOnly": false,
+ "replaceString": "",
+ "runOnEdit": true,
+ "scriptName": "初始变量移除",
+ "substituteRegex": 0,
+ "trimStrings": []
+}

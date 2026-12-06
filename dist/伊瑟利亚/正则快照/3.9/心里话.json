@@ -1,0 +1,18 @@
+{
+ "disabled": false,
+ "findRegex": "<pp>([\\s\\S]*?)</pp>",
+ "id": "7abdaadd-a5d4-4ed7-82a0-69a608002c5c",
+ "markdownOnly": true,
+ "maxDepth": null,
+ "minDepth": null,
+ "placement": [
+  1,
+  2
+ ],
+ "promptOnly": false,
+ "replaceString": "<b style=\"color:#6b4e31;font-style:italic;\">$1</b>",
+ "runOnEdit": true,
+ "scriptName": "心里话",
+ "substituteRegex": 0,
+ "trimStrings": []
+}
