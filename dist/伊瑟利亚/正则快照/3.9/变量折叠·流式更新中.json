@@ -1,17 +1,17 @@
 {
-  "id": "iseria-stream-fold-uv-v1",
-  "scriptName": "变量折叠·流式更新中",
-  "disabled": false,
-  "runOnEdit": false,
-  "findRegex": "/<UpdateVariable>(?![\\s\\S]*<\\/UpdateVariable>)[\\s\\S]*$/gm",
-  "replaceString": "<div style=\"font-family:Georgia,Microsoft YaHei,serif;width:100%;max-width:750px;margin:10px auto;background:#f4ebd8;border:4px double #8b6b4a;border-radius:8px;padding:12px 20px;color:#6b2e2e;font-size:14px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;\"><span>⏳ 世界状态同步中…</span><span style=\"font-size:12px;color:#8b6b4a;\">正在写入存档</span></div>",
-  "trimStrings": [],
-  "placement": [
-    2
-  ],
-  "substituteRegex": 0,
-  "minDepth": null,
-  "maxDepth": null,
-  "markdownOnly": true,
-  "promptOnly": false
+ "id": "iseria-stream-fold-uv-v1",
+ "scriptName": "变量折叠·流式更新中",
+ "disabled": false,
+ "runOnEdit": false,
+ "findRegex": "/<UpdateVariable>(?![\\s\\S]*<\\/UpdateVariable>)[\\s\\S]*$/gm",
+ "replaceString": "<div style=\"font-family:Georgia,Microsoft YaHei,serif;width:100%;max-width:750px;margin:10px auto;background:#f4ebd8;border:4px double #8b6b4a;border-radius:8px;padding:12px 20px;color:#6b2e2e;font-size:14px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;\"><span>⏳ 世界状态同步中…</span><span style=\"font-size:12px;color:#8b6b4a;\">正在写入存档</span></div>",
+ "trimStrings": [],
+ "placement": [
+  2
+ ],
+ "substituteRegex": 0,
+ "minDepth": null,
+ "maxDepth": null,
+ "markdownOnly": true,
+ "promptOnly": false
 }

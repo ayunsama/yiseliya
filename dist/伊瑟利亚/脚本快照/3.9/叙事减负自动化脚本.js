@@ -1,7 +1,7 @@
 // 伊瑟利亚 · 叙事减负自动化脚本 v2.2 — 远程加载器（版本化缓存 + 四镜像容灾）
-// 真实代码: github.com/ayunsama/iseria-ui@ec666a4/scripts/叙事减负自动化脚本.js
+// 真实代码: github.com/ayunsama/iseria-ui@edb8f8c/scripts/叙事减负自动化脚本.js
 // v2.2 修复: 支持嵌套括号自由骰式 @dmg((2d10+6+1d6)*1.8-3)、新增 @hp/@mp/@sp 自动推算、新增 MESSAGE_RECEIVED 双通道兜底
-const _yzVer = 'ec666a4';
+const _yzVer = 'edb8f8c';
 const _yzKey = 'iseria_cache_叙事减负自动化脚本_' + _yzVer;
 const _yzMirrors = [
   'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@' + _yzVer + '/scripts/%E5%8F%99%E4%BA%8B%E5%87%8F%E8%B4%9F%E8%87%AA%E5%8A%A8%E5%8C%96%E8%84%9A%E6%9C%AC.js',

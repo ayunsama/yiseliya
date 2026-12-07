@@ -1,18 +1,18 @@
 {
-  "id": "iseria-clean-ai-html-comments",
-  "scriptName": "清理AI误输出HTML注释",
-  "disabled": false,
-  "runOnEdit": true,
-  "findRegex": "/<!--(?:(?!-->)[\\s\\S])*?-->|<--(?:(?!-->)[\\s\\S])*?-->/g",
-  "replaceString": "",
-  "trimStrings": [],
-  "placement": [
-    1,
-    2
-  ],
-  "substituteRegex": 0,
-  "minDepth": null,
-  "maxDepth": null,
-  "markdownOnly": true,
-  "promptOnly": false
+ "id": "iseria-clean-ai-html-comments",
+ "scriptName": "清理AI误输出HTML注释",
+ "disabled": false,
+ "runOnEdit": true,
+ "findRegex": "/<!--(?:(?!-->)[\\s\\S])*?-->|<--(?:(?!-->)[\\s\\S])*?-->/g",
+ "replaceString": "",
+ "trimStrings": [],
+ "placement": [
+  1,
+  2
+ ],
+ "substituteRegex": 0,
+ "minDepth": null,
+ "maxDepth": null,
+ "markdownOnly": true,
+ "promptOnly": false
 }
