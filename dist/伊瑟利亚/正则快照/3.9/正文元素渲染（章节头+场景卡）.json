@@ -4,7 +4,7 @@
   "disabled": false,
   "runOnEdit": true,
   "findRegex": "/(?:<章节>([\\s\\S]*?)<\\/章节>|<scene\\s+location=\"([^\"]*)\"(?:\\s+time=\"([^\"]*)\")?(?:\\s+mood=\"([^\"]*)\")?[^>]*>([\\s\\S]*?)<\\/scene>)/g",
-  "replaceString": "<div class=\"pt-chapter\" data-ch=\"$1\"><span class=\"orn\">✦</span><span class=\"nm\">$1</span><span class=\"orn\">✦</span></div><div class=\"pt-scene\" data-loc=\"$2\"><div class=\"no\"></div><div class=\"bd\"><div class=\"loc\">$2</div><div class=\"meta\" data-t=\"$3\" data-m=\"$4\"><span data-v=\"$3\">— 时 $3</span><span data-v=\"$4\">◇ 境 $4</span></div><div class=\"ex\">$5</div></div></div>",
+  "replaceString": "\n\n<div class=\"pt-chapter\" data-ch=\"$1\"><span class=\"orn\">✦</span><span class=\"nm\">$1</span><span class=\"orn\">✦</span></div><div class=\"pt-scene\" data-loc=\"$2\"><div class=\"no\"></div><div class=\"bd\"><div class=\"loc\">$2</div><div class=\"meta\" data-t=\"$3\" data-m=\"$4\"><span data-v=\"$3\">— 时 $3</span><span data-v=\"$4\">◇ 境 $4</span></div><div class=\"ex\">$5</div></div></div>\n\n",
   "trimStrings": [],
   "placement": [
     2
