@@ -7,7 +7,9 @@
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "dump": "node dump_schema.ts",
-    "sync": "node tavern_sync.mjs"
+    "sync": "node tavern_sync.mjs",
+    "test:render": "node tools/tt_render_harness.mjs",
+    "test:render:static": "node tools/tt_render_harness.mjs --static-only"
   },
   "browserslist": [
     "defaults and partially supports es6-module"

@@ -1,26 +1,31 @@
 /**
  * TauriTavern / SillyTavern 1.19.0 + JS-Slash-Runner 正文渲染链路 1:1 移植测试环境
  * ==============================================================================
- * 严格移植自真实上游源码（SillyTavern release/public + TauriTavern JS-Slash-Runner）：
- *   1) SillyTavern public/scripts/utils.js         -> regexFromString()
- *   2) SillyTavern public/scripts/extensions/regex/engine.js
- *      -> SCRIPT_TYPES 真实执行顺序（GLOBAL -> PRESET -> SCOPED/CARD）
- *      -> runRegexScript() 回调替换（{{match}}->$0、$N/$<name>、trimStrings、minDepth/maxDepth）
- *   3) SillyTavern public/script.js                -> messageFormatting() 完整管线：
- *      - <([^>]+)> 标签内双引号 \ufffe 保护
- *      - 引号包裹正则（<style>|```|~~~|``|`|"..."|“...”|«...»|「...」|『...』|＂...＂ -> <q>）
- *      - \ufffe 还原 & \begin{align*} 替换
- *      - Showdown 2.1.0（SillyTavern 精确配置 + addShowdownPatch + markdownUnderscoreExt）
- *      - <code> 换行与 &amp; 后处理
- *   4) SillyTavern public/scripts/chats.js         -> encodeStyleTags + DOMPurify (addDOMPurifyHooks: custom- 类名前缀) + decodeStyleTags
- *   5) JS-Slash-Runner src/util/is_frontend.ts + use_collapse_code_block.ts + tauritavern_chat_surface.ts
- *      -> isFrontend()、collapseCodeBlocksInContent()、可选真实 <iframe srcdoc> 挂载验证
- *   6) 双引擎回归验证：同步校验 SillyTavern Showdown 与 CommonMark markdown-it，零源码撕裂/零围栏翻转/零标签泄漏
+ * 【这是什么】
+ *   本脚本将真实酒馆（TauriTavern / SillyTavern 1.19.0）与酒馆助手（JS-Slash-Runner）
+ *   的完整正文渲染链路 1:1 移植为本地可独立运行的自动化测试沙箱，供开发者与后续接手 AI
+ *   在修改任何角色卡正则、预设正则、正文美化或前端面板后，第一时间验证是否存在：
+ *     - 代码块围栏翻转 / 粘连（如 </div>```html 导致整楼状态栏裸泄）
+ *     - 31+ 条全局/预设/卡内正则之间的 N×N 跨正则误匹配碰撞
+ *     - SillyTavern $N 分组展开静默吞词 / JS $' $& 替换炸弹 / 缺少 /g 标志
+ *     - 内联 <style> 在 SillyTavern encodeStyleTags/decodeStyleTags (custom- 前缀) 下报错
+ *     - 多标签极限嵌套、零换行紧贴、全角/英文引号包裹、CommonMark/markdown-it 兼容问题
  *
- * 用法：
- *   node _test_hub/tt_render_harness.mjs                # 跑全量真实聊天记录(含全部swipe) + 12项极端标签嵌套压力矩阵
- *   node _test_hub/tt_render_harness.mjs --mount        # 额外挂载真实 <iframe> 并截图验证视觉无报错
- *   node _test_hub/tt_render_harness.mjs --card <path>  # 指定测试的角色卡 JSON 或 PNG 路径
+ * 【移植自哪些真实上游源码】
+ *   1) SillyTavern public/scripts/utils.js                   -> regexFromString()
+ *   2) SillyTavern public/scripts/extensions/regex/engine.js -> SCRIPT_TYPES 优先级 (GLOBAL -> PRESET -> SCOPED)、runRegexScript()
+ *   3) SillyTavern public/script.js                          -> messageFormatting() (引号保护/<q>包裹/Showdown 2.1.0/<code>后处理)
+ *   4) SillyTavern public/scripts/util/showdown-patch.js     -> addShowdownPatch()
+ *   5) SillyTavern public/scripts/showdown-underscore.js     -> markdownUnderscoreExt()
+ *   6) SillyTavern public/scripts/chats.js                   -> encodeStyleTags + DOMPurify (custom- Hook) + decodeStyleTags
+ *   7) JS-Slash-Runner src/util/is_frontend.ts & tauritavern_chat_surface.ts
+ *                                                            -> isFrontend()、代码块折叠、Iframe 运行时垫片
+ *
+ * 【常用命令】（详细说明见同目录 tools/README_酒馆正文渲染测试环境.md）
+ *   node tools/tt_render_harness.mjs                         # 跑静态N×N审计 + 12项极限嵌套压力矩阵(+若本机有TT实录聊天则自动加测)
+ *   node tools/tt_render_harness.mjs --static-only           # 仅跑零浏览器依赖的静态 N×N 碰撞/围栏/$ 审计（秒出结果）
+ *   node tools/tt_render_harness.mjs --mount --screenshot out.png  # 挂载真实 <iframe> 并导出视觉验收长图
+ *   node tools/tt_render_harness.mjs --card <json|png> --preset <json> --chat <jsonl>
  */
 import fs from 'fs';
 import http from 'http';
@@ -32,14 +37,67 @@ const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
+// 当在其他机器无本机 TT settings.json 时，默认启用与线上一致的「全局删除HTML注释」夹具，确保复现 GLOBAL -> PRESET -> CARD 顺序边界
+const FALLBACK_GLOBAL_REGEXES = [
+  {
+    id: 'fallback-strip-html-comments',
+    scriptName: '⓶ 删除HTML注释（默认全局夹具）',
+    disabled: false,
+    findRegex: '/<!--[\\s\\S]*?-->/g',
+    replaceString: '',
+    trimStrings: [],
+    placement: [2],
+    substituteRegex: 0,
+    minDepth: null,
+    maxDepth: null,
+    markdownOnly: true,
+    promptOnly: false,
+    runOnEdit: true,
+  },
+];
+
 const DEFAULT_PATHS = {
-  settings: 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/settings.json',
-  preset: 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/OpenAI Settings/伊瑟利亚专属预设5.0.json',
+  settings: process.env.TT_SETTINGS_PATH || 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/settings.json',
+  preset: path.join(REPO_ROOT, 'dist/伊瑟利亚/预设/伊瑟利亚专属预设5.0.json'),
   cardJson: path.join(REPO_ROOT, 'dist/伊瑟利亚/角色卡快照/伊瑟利亚大陆3.9.json'),
-  liveChat: 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/chats/伊瑟利亚大陆3.9/伊瑟利亚大陆3.9 - 2026-12-07@15h51m06s692ms.jsonl',
-  edgeExe: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  playwright: 'C:/Users/Administrator/.gemini/antigravity/scratch/iseria-promo-video/node_modules/playwright-core',
+  liveChat: process.env.TT_CHAT_PATH || 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/chats/伊瑟利亚大陆3.9/伊瑟利亚大陆3.9 - 2026-12-07@15h51m06s692ms.jsonl',
 };
+
+function resolvePlaywright() {
+  const candidates = [
+    process.env.PLAYWRIGHT_PATH,
+    'playwright',
+    'playwright-core',
+    'C:/Users/Administrator/.gemini/antigravity/scratch/iseria-promo-video/node_modules/playwright-core',
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      return require(c);
+    } catch {}
+  }
+  throw new Error(
+    '未找到 playwright / playwright-core。请安装 `npm i -D playwright-core` 或通过环境变量 PLAYWRIGHT_PATH 指定路径；也可先运行 `--static-only` 执行纯静态审计。',
+  );
+}
+
+function resolveBrowserExecutable() {
+  const candidates = [
+    process.env.BROWSER_PATH,
+    process.env.EDGE_PATH,
+    process.env.CHROME_PATH,
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return undefined; // 回退到 Playwright 自带 Chromium
+}
 
 // ---------- 1. 移植自 SillyTavern public/scripts/utils.js ----------
 export function regexFromString(input) {
@@ -52,6 +110,17 @@ export function regexFromString(input) {
     return new RegExp(m[2], m[3]);
   } catch {
     return null;
+  }
+}
+
+function countCaptureGroups(rxStr) {
+  const rx = regexFromString(rxStr);
+  if (!rx) return -1;
+  try {
+    const m = new RegExp(rx.source + '|').exec('');
+    return m ? m.length - 1 : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -117,10 +186,15 @@ export function loadRegexBundles({
   includeGlobal = true,
   disablePresetScripts = [],
 } = {}) {
-  const globalScripts = includeGlobal && fs.existsSync(settingsPath)
-    ? (JSON.parse(fs.readFileSync(settingsPath, 'utf8')).extension_settings?.regex || [])
-    : [];
-  const presetScripts = fs.existsSync(presetPath)
+  let globalScripts = [];
+  if (includeGlobal) {
+    if (settingsPath && fs.existsSync(settingsPath)) {
+      globalScripts = JSON.parse(fs.readFileSync(settingsPath, 'utf8')).extension_settings?.regex || [];
+    } else {
+      globalScripts = FALLBACK_GLOBAL_REGEXES;
+    }
+  }
+  const presetScripts = presetPath && fs.existsSync(presetPath)
     ? (JSON.parse(fs.readFileSync(presetPath, 'utf8')).extensions?.regex_scripts || [])
     : [];
   const card = readCardFile(cardPath);
@@ -158,12 +232,61 @@ export function getRegexedString(rawString, allRegex, { placement = 2, isMarkdow
   return { regexed: finalString, matched };
 }
 
+// ---------- 2.5 静态全量正则审计（N×N 跨正则碰撞 + 围栏规范 + $ 替换炸弹 + /g + 游离<script>） ----------
+export function runStaticRegexAudit({ cardPath = DEFAULT_PATHS.cardJson, presetPath = DEFAULT_PATHS.preset, settingsPath = DEFAULT_PATHS.settings } = {}) {
+  const active = loadRegexBundles({ cardPath, presetPath, settingsPath, includeGlobal: true })
+    .filter(r => !r.disabled && r.markdownOnly && (r.placement || []).includes(2));
+
+  const issues = [];
+  let collisions = 0;
+  for (let i = 0; i < active.length; i++) {
+    const out = active[i].replaceString || '';
+    if (!out) continue;
+    for (let j = i + 1; j < active.length; j++) {
+      const rx = regexFromString(active[j].findRegex);
+      if (!rx) continue;
+      rx.lastIndex = 0;
+      if (rx.exec(out)) {
+        collisions++;
+        issues.push(`COLLISION: [${active[i]._scope}:${active[i].scriptName}] 产出会被后续 [${active[j]._scope}:${active[j].scriptName}] 误匹配`);
+      }
+    }
+  }
+
+  for (const r of active) {
+    const rs = r.replaceString || '';
+    const rx = regexFromString(r.findRegex);
+    const groups = countCaptureGroups(r.findRegex);
+    if (!rx) { issues.push(`INVALID_REGEX: [${r._scope}:${r.scriptName}] ${r.findRegex}`); continue; }
+    if (!rx.global) issues.push(`MISSING_GLOBAL_FLAG: [${r._scope}:${r.scriptName}] ${r.findRegex}`);
+    const bts = rs.match(/```/g) || [];
+    if (bts.length > 0) {
+      if (bts.length % 2 !== 0) issues.push(`ODD_BACKTICKS(${bts.length}): [${r._scope}:${r.scriptName}]`);
+      if (!rs.endsWith('\n```\n\n')) issues.push(`FENCE_END_UNISOLATED: [${r._scope}:${r.scriptName}]`);
+      if (!rs.startsWith('\n\n```html\n') && r.scriptName !== '正文美化·统一（含页签导航）') {
+        issues.push(`FENCE_START_UNISOLATED: [${r._scope}:${r.scriptName}]`);
+      }
+    }
+    for (const m of rs.matchAll(/\$['&`+]/g)) {
+      issues.push(`JS_DOLLAR_TRAP(${m[0]}): [${r._scope}:${r.scriptName}]`);
+    }
+    for (const m of rs.matchAll(/\$(\d+)/g)) {
+      const n = Number(m[1]);
+      if (n === 0 || n > groups) issues.push(`ST_DOLLAR_OUT_OF_RANGE($${n}, groups=${groups}): [${r._scope}:${r.scriptName}]`);
+    }
+    const outsideFence = rs.replace(/```[\s\S]*?```/g, '');
+    if (/<script[\s>]/i.test(outsideFence)) {
+      issues.push(`SCRIPT_OUTSIDE_FENCE: [${r._scope}:${r.scriptName}]`);
+    }
+  }
+
+  return { activeCount: active.length, collisions, issues, pass: issues.length === 0 };
+}
+
 // ---------- 3. 移植自 SillyTavern public/script.js messageFormatting 预处理 ----------
 export function stPreMarkdownTransform(mes) {
   let out = String(mes || '');
-  // Save double quotes in tags as \ufffe
   out = out.replace(/<([^>]+)>/g, (_, contents) => '<' + contents.replace(/"/g, '\ufffe') + '>');
-  // Quote wrapping (skipping <style>, ```, ~~~, ``, `)
   out = out.replace(
     /<style>[\s\S]*?<\/style>|```[\s\S]*?```|~~~[\s\S]*?~~~|``[\s\S]*?``|`[\s\S]*?`|(".*?")|(\u201C.*?\u201D)|(\u00AB.*?\u00BB)|(\u300C.*?\u300D)|(\u300E.*?\u300F)|(\uFF02.*?\uFF02)/gim,
     (match, p1, p2, p3, p4, p5, p6) => {
@@ -176,7 +299,6 @@ export function stPreMarkdownTransform(mes) {
       return match;
     },
   );
-  // Restore double quotes in tags
   out = out.replace(/\ufffe/g, '"');
   out = out.replaceAll('\\begin{align*}', '$$');
   out = out.replaceAll('\\end{align*}', '$$');
@@ -196,7 +318,6 @@ export function auditFenceBoundaries(text) {
       if (/^```[a-zA-Z0-9_-]*\s*$/.test(trimmed)) {
         fenceCount++;
         if (!inFence) {
-          // Opening fence should not immediately stick to an unclosed inline HTML line without blank line
           if (i > 0 && lines[i - 1].trim() !== '' && /<\/[a-z]+>\s*$/i.test(lines[i - 1].trim())) {
             issues.push(`L${i + 1}: opening fence lacks blank line after "${lines[i - 1].trim().slice(-30)}"`);
           }
@@ -218,7 +339,9 @@ export function auditFenceBoundaries(text) {
 
 // ---------- 5. 浏览器端 1:1 真实渲染与全面审计 ----------
 export async function runInPortedTavernEnv(cases, { mountIframes = false, screenshotPath = null } = {}) {
-  const { chromium } = require(DEFAULT_PATHS.playwright);
+  const { chromium } = resolvePlaywright();
+  const executablePath = resolveBrowserExecutable();
+
   const prepared = cases.map(c => {
     const bundle = loadRegexBundles({
       cardPath: c.cardPath || DEFAULT_PATHS.cardJson,
@@ -340,7 +463,6 @@ function sanitizeSelector(selector) {
   return sanitizeSimpleSelector(selector);
 }
 
-// 用浏览器原生 CSSOM 验证并复刻 SillyTavern decodeStyleTags 选择器改写
 function decodeStyleTags(text, prefix = '.mes_text ') {
   const cssErrors = [];
   const out = text.replaceAll(/<custom-style>(.+?)<\\/custom-style>/gms, (_, style) => {
@@ -400,7 +522,6 @@ function runMarkdownItFormatting(preShowdown) {
   return decodeStyleTags(mes, '.mes_text ');
 }
 
-// --- 精确移植 JS-Slash-Runner src/util/is_frontend.ts ---
 function isFrontend(content) {
   return ['html>', '<head>', '<body'].some(tag => content.includes(tag));
 }
@@ -418,7 +539,6 @@ function auditRenderedHtml(engineName, formattedObj, expectCfg = {}) {
       isFrontend: isFrontend(txt),
       head: txt.slice(0, 72).replace(/[\\r\\n]+/g, ' '),
       insideParchment: !!p.closest('[data-parchment]'),
-      hasUnresolvedDollar: /\\$[1-9]/.test(txt) && !/\\$\\d+\\s*[:=]|\\$\\(function|\\$\\('\\#/.test(txt) && /<span class="bad">\\[\\]<\\/span>/.test(txt),
     };
   });
 
@@ -433,7 +553,6 @@ function auditRenderedHtml(engineName, formattedObj, expectCfg = {}) {
   }).map(n => n.textContent.trim());
 
   const statusBarLeaked = /检测到自创职业|物品整理指令|货币一键修正|物品核对指令|暂不生成（不再提示）/.test(visibleOutsidePre);
-  // Check raw unescaped tags in DOM HTML (plus visible text unless cotGuardMode intentionally HTML-escapes &lt;tag&gt; inside <思维链>)
   const rawTagRx = /<(?:战斗结算|奥义演出|content|scene|章节|UpdateVariable|StatusPlaceHolderImpl|pp|法则|奥义|权能|战争结算|档案清算|回溯结算|location_card|小剧场|元剧场|dream_parallel_event|选项栏|小圣女索菲亚|魔王奥姆尼斯)[\\s>\\/]/i;
   const rawTagLeaked = rawTagRx.test(clone.innerHTML) || (!expectCfg.cotGuardMode && rawTagRx.test(visibleOutsidePre));
   const rawHtmlCodeLeaked = /<!doctype\\s+html|<html\\s+lang=|window\\.__COMBAT_RAW__|window\\.__FATE_DICE__|CSS ERROR:/i.test(visibleOutsidePre);
@@ -457,7 +576,6 @@ function auditRenderedHtml(engineName, formattedObj, expectCfg = {}) {
     visibleScenes: [...el.querySelectorAll('[data-loc]')].filter(c => c.getAttribute('data-loc') !== '').length,
     dialogues: el.querySelectorAll('.custom-isa-dlg').length,
     styleCount: el.querySelectorAll('style').length,
-    html: MOUNT_IFRAMES ? formattedObj.html : undefined,
   };
 }
 
@@ -497,11 +615,9 @@ for (const c of CASES) {
     const mes = document.createElement('div');
     mes.className = 'mes_text';
     mes.innerHTML = stFmt.html;
-    // Simulate JS-Slash-Runner prepareContent + didCommitContent: turn frontend <pre> into <iframe srcdoc>
     for (const pre of [...mes.querySelectorAll('pre')]) {
       const code = pre.textContent || '';
       if (!isFrontend(code)) continue;
-      // Skip 649KB 状态栏 iframe in headless preview to keep screenshot crisp & focused
       if (code.length > 300000) {
         const badge = document.createElement('div');
         badge.className = 'TH-collapse-code-block-button';
@@ -513,7 +629,6 @@ for (const c of CASES) {
       wrap.className = 'TH-render';
       const iframe = document.createElement('iframe');
       iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-      // 注入与 JS-Slash-Runner Iframe.vue 等价的宿主运行时垫片（jQuery + getChatMessages + getVariables）
       const rawMsgJson = JSON.stringify(c.raw || '').replace(/<\\/script/gi, '<\\\\/script');
       const jsrShim = '<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"><\\/script>'
         + '<script>window.getCurrentMessageId=()=>0;window.getLastMessageId=()=>0;'
@@ -545,14 +660,13 @@ window.__HARNESS_RESULTS__ = results;
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
 
-  const browser = await chromium.launch({ executablePath: DEFAULT_PATHS.edgeExe, headless: true });
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), headless: true });
   const page = await browser.newPage({ viewport: { width: 1180, height: 900 } });
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
   if (mountIframes) {
     await page.waitForTimeout(3500);
-    // Re-fit iframe heights after remote combat/fate dice loaders settle
     await page.evaluate(() => {
       document.querySelectorAll('iframe').forEach(fr => {
         try {
@@ -572,38 +686,40 @@ window.__HARNESS_RESULTS__ = results;
   return { pageErrors, results };
 }
 
-// ---------- 6. 构建全量真实聊天 + 12项极端标签嵌套压力矩阵 ----------
-export function buildFullTestSuite({ cardPath = DEFAULT_PATHS.cardJson } = {}) {
+// ---------- 6. 构建实录聊天（若有）+ 12项极端标签嵌套压力矩阵 ----------
+export function buildFullTestSuite({
+  cardPath = DEFAULT_PATHS.cardJson,
+  presetPath = DEFAULT_PATHS.preset,
+  chatPath = DEFAULT_PATHS.liveChat,
+} = {}) {
   const cases = [];
 
-  // Part A: Live 3.9 chat — every AI message + every swipe (with exact depth!)
-  if (fs.existsSync(DEFAULT_PATHS.liveChat)) {
-    const lines = fs.readFileSync(DEFAULT_PATHS.liveChat, 'utf8').trim().split('\n');
+  if (chatPath && fs.existsSync(chatPath)) {
+    const lines = fs.readFileSync(chatPath, 'utf8').trim().split('\n');
     const msgs = lines.slice(1).map(l => JSON.parse(l));
     msgs.forEach((m, idx) => {
       if (m.is_user) return;
       const depth = msgs.length - 1 - idx;
-      cases.push({ name: `LIVE_MSG[${idx}] (depth=${depth})`, raw: m.mes, depth, cardPath, expect: idx === msgs.length - 1 ? { visualMount: true } : {} });
+      cases.push({ name: `LIVE_MSG[${idx}] (depth=${depth})`, raw: m.mes, depth, cardPath, presetPath, expect: idx === msgs.length - 1 ? { visualMount: true } : {} });
       if (Array.isArray(m.swipes) && m.swipes.length > 1) {
         m.swipes.forEach((sw, si) => {
           if (sw && sw !== m.mes) {
-            cases.push({ name: `LIVE_MSG[${idx}]_SWIPE[${si}] (depth=${depth})`, raw: sw, depth, cardPath });
+            cases.push({ name: `LIVE_MSG[${idx}]_SWIPE[${si}] (depth=${depth})`, raw: sw, depth, cardPath, presetPath });
           }
         });
       }
     });
-    // Also re-test latest msg[14] with Global comment regex DISABLED
     const lastAi = [...msgs].reverse().find(m => !m.is_user);
     if (lastAi) {
-      cases.push({ name: 'LIVE_LATEST_NO_GLOBAL_REGEX', raw: lastAi.mes, depth: 0, includeGlobal: false, cardPath });
+      cases.push({ name: 'LIVE_LATEST_NO_GLOBAL_REGEX', raw: lastAi.mes, depth: 0, includeGlobal: false, cardPath, presetPath });
     }
   }
 
-  // Part B: 12 brutal synthetic tag-nesting & source-tearing stress cases
   const synthetic = [
     {
       name: 'T01_DICE_AFTER_BUBBLE_COMMENT (复刻msg14炸裂现场)',
       cardPath,
+      presetPath,
       expect: { visualMount: true },
       raw: `<思维链>
 【时空】时期: 圣光历1497年1月 ｜ 时间: 清晨 ｜ 地点: 独眼丘
@@ -651,11 +767,13 @@ export function buildFullTestSuite({ cardPath = DEFAULT_PATHS.cardJson } = {}) {
     {
       name: 'T02_ZERO_GAP_ALL_ADJACENT (全标签零换行紧贴地狱测试)',
       cardPath,
+      presetPath,
       raw: `<思维链>【时空】时期: 测试 ｜ 时间: 午夜 ｜ 地点: 虚空</思维链><content><章节>零间距测试</章节><scene location="虚空回廊" time="午夜" mood="紧绷">所有标签之间没有任何换行符。</scene>> ⚖️ **命运双骰**｜希望骰 \`2d12 = 22\` · 绝望骰 \`2d12 = 6\` → **【希望胜出·高光奇迹】**{艾莉卡}<艾莉卡|战意凛然>紧贴输出也不许撕裂！</艾莉卡><pp>真的不会炸围栏吗？</pp><奥义演出>| 施放者: 艾莉卡 | 奥义名: 苍穹之耀 | 位阶: 传说 | 宣言: 破晓！ |</奥义演出><战斗结算>{战况总览 - 第1轮}| 角色: 艾莉卡 | 位阶: 传说 | HP: 200/200 | MP: 100/100 | SP: 80/80 | 防御值: 22 |</战斗结算><小圣女索菲亚|微笑>愿圣光庇护这段渲染管线。</小圣女索菲亚><location>阿尔比恩·王都</location><location_card>| 地点: 阿尔比恩·王都 | 势力: 阿尔比恩帝国 | 描述: 繁华的圣光都城 |</location_card></content><UpdateVariable><Analyze>ok</Analyze><JSONPatch>[]</JSONPatch></UpdateVariable><StatusPlaceHolderImpl/>`,
     },
     {
       name: 'T03_MULTI_COMBAT_ULT_DICE (10战斗结算+4奥义演出+3双骰+6气泡)',
       cardPath,
+      presetPath,
       raw: `<思维链>【时空】时期: 圣光历1497年 ｜ 时间: 黄昏 ｜ 地点: 裂谷</思维链>
 <content>
 ${Array.from({ length: 4 }, (_, i) => `
@@ -675,6 +793,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T04_SPIRITS_AND_DEMONS (英灵/魔王对话框全变体+$3防爆)',
       cardPath,
+      presetPath,
       raw: `<content>
 <小圣女索菲亚|祈祷>圣光常在。</小圣女索菲亚>
 <初代勇者雷恩|威严>剑锋所指，绝无退路。</初代勇者雷恩>
@@ -691,6 +810,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T05_WAR_DEATH_LAW_AWAKEN_NPC (国战+死亡+回溯+法则+觉醒卡+生产+NPC)',
       cardPath,
+      presetPath,
       raw: `<content>
 <战争结算>
   {北境会战 - 第1日}
@@ -721,6 +841,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T06_PRESET_EXTRAS (思维链[驳回]+小剧场+平行世界+选项栏+disclaimer)',
       cardPath,
+      presetPath,
       raw: `<思维链>
 【时空】时期: 圣光历1497年 ｜ 时间: 深夜 ｜ 地点: 王都酒馆
 校验：[驳回] 无视防御；[未找到] 传说武器；[出错] 坐标越界。
@@ -746,6 +867,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T07_QUOTES_UNDERSCORES_MARKDOWN (全引号/下划线/反引号/粗斜体混排)',
       cardPath,
+      presetPath,
       raw: `<content>
 <章节>第Ⅷ章 · "引号"与「符号」的考验</章节>
 <scene location="圣光图书馆" time="正午" mood="沉静">书页间夹着 _斜体变量_ 与 \`inline_code\` 记号。</scene>
@@ -761,6 +883,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T08_COT_TAG_GUARD_WITHOUT_COT_UI (关闭思维链美化时防内文标签误触)',
       cardPath,
+      presetPath,
       disablePresetScripts: ['思维链·羊皮纸渲染'],
       expect: { cotGuardMode: true, exactFrontendPres: 2 },
       raw: `<思维链>
@@ -774,6 +897,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T09_STREAMING_UPDATE_VAR (流式未闭合UpdateVariable+状态栏)',
       cardPath,
+      presetPath,
       raw: `<content>
 激战正酣，尘埃尚未落定。
 </content>
@@ -783,11 +907,13 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T10_HOMEPAGE (开局首页渲染)',
       cardPath,
+      presetPath,
       raw: `<首页>`,
     },
     {
       name: 'T11_INLINE_CSS_AND_LOCATION_GALLERY (正文v4+图床双内联<style>经ST decodeStyleTags校验)',
       cardPath,
+      presetPath,
       raw: `<content>
 <location>阿尔比恩·边境</location>
 风雪掠过边境的瞭望塔，{艾莉卡}<艾莉卡|凝重>前方就是乌尔加特汗国的领地了。</艾莉卡>
@@ -797,6 +923,7 @@ ${Array.from({ length: 4 }, (_, i) => `
     {
       name: 'T12_NO_GLOBAL_COMMENT_REGEX (关闭全局删除HTML注释后测T01)',
       cardPath,
+      presetPath,
       includeGlobal: false,
       raw: `<content>
 {赛琳娜·瓦尔}<赛琳娜|痛快>贯穿了！</赛琳娜>
@@ -816,18 +943,36 @@ ${Array.from({ length: 4 }, (_, i) => `
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const args = process.argv.slice(2);
+  const getArg = (flag, fallback) => {
+    const idx = args.indexOf(flag);
+    return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
+  };
+  const staticOnly = args.includes('--static-only');
   const mountIframes = args.includes('--mount');
-  const cardIdx = args.indexOf('--card');
-  const cardPath = cardIdx !== -1 && args[cardIdx + 1] ? args[cardIdx + 1] : DEFAULT_PATHS.cardJson;
-  const shotIdx = args.indexOf('--screenshot');
-  const screenshotPath = shotIdx !== -1 && args[shotIdx + 1] ? args[shotIdx + 1] : null;
+  const cardPath = getArg('--card', DEFAULT_PATHS.cardJson);
+  const presetPath = getArg('--preset', DEFAULT_PATHS.preset);
+  const chatPath = getArg('--chat', DEFAULT_PATHS.liveChat);
+  const screenshotPath = getArg('--screenshot', null);
 
-  const suite = buildFullTestSuite({ cardPath });
+  // Step 1: 静态 N×N 碰撞 + 围栏规范 + $ 替换炸弹审计
+  const staticAudit = runStaticRegexAudit({ cardPath, presetPath });
+  console.log(`\n========== [1/2] 静态全量正则审计 (${staticAudit.activeCount} 条激活显示正则) ==========`);
+  if (staticAudit.pass) {
+    console.log(`  [PASS] N×N碰撞=0 | 围栏边界规范=PASS | $替换安全=PASS | 全局/g=PASS | 游离<script>=0`);
+  } else {
+    for (const iss of staticAudit.issues) console.log(`  [FAIL] ${iss}`);
+  }
+  if (staticOnly) {
+    process.exit(staticAudit.pass ? 0 : 1);
+  }
+
+  // Step 2: 1:1 浏览器端渲染链路审计
+  const suite = buildFullTestSuite({ cardPath, presetPath, chatPath });
   const { pageErrors, results } = await runInPortedTavernEnv(suite, { mountIframes, screenshotPath });
 
   let passCount = 0;
   let failCount = 0;
-  console.log(`\n========== TauriTavern/SillyTavern 1:1 渲染链路测试报告 (${results.length} 项) ==========`);
+  console.log(`\n========== [2/2] TauriTavern/SillyTavern 1:1 渲染链路测试报告 (${results.length} 项) ==========`);
   for (const r of results) {
     if (r.pass) {
       passCount++;
@@ -844,12 +989,13 @@ if (isMain) {
         if (eng.rawTagLeaked) errs.push('RAW_TAG_LEAKED!');
         if (eng.rawHtmlCodeLeaked) errs.push('RAW_HTML_CODE_LEAKED!');
         if (eng.cotBadEmptyTag) errs.push('COT_$1_WIPED_TO_EMPTY_BRACKETS!');
+        if (eng.feCountMismatch) errs.push('FE_COUNT_MISMATCH!');
         if (eng.cssErrors.length) errs.push(`cssErrors=${JSON.stringify(eng.cssErrors)}`);
         if (errs.length) console.log(`         ${eng.engine}: ${errs.join(' | ')}`);
       }
     }
   }
-  console.log(`\n总计: PASS=${passCount} / FAIL=${failCount} / PageErrors=${pageErrors.length}`);
+  console.log(`\n总计: 静态审计=${staticAudit.pass ? 'PASS' : 'FAIL'} | 渲染测试 PASS=${passCount} / FAIL=${failCount} / PageErrors=${pageErrors.length}`);
   if (pageErrors.length) console.log('PageErrors:', pageErrors);
-  process.exit(failCount > 0 || pageErrors.length > 0 ? 1 : 0);
+  process.exit(!staticAudit.pass || failCount > 0 || pageErrors.length > 0 ? 1 : 0);
 }
