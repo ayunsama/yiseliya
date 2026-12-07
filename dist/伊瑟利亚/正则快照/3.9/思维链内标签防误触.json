@@ -1,0 +1,18 @@
+{
+ "id": "9a7e4f12-3b8c-4e1a-9d55-2c6a8e0f1b43",
+ "scriptName": "思维链内标签防误触",
+ "disabled": false,
+ "runOnEdit": true,
+ "findRegex": "/(?<=<(?:思维链|thinking|thought)>[\\s\\S]*?)<(?!\\/?(?:思维链|thinking|thought)>)([^<>\\r\\n]{1,60})>(?=[\\s\\S]*?<\\/(?:思维链|thinking|thought)>)/g",
+ "replaceString": "&lt;$1&gt;",
+ "trimStrings": [],
+ "placement": [
+  1,
+  2
+ ],
+ "substituteRegex": 0,
+ "minDepth": null,
+ "maxDepth": null,
+ "markdownOnly": true,
+ "promptOnly": false
+}

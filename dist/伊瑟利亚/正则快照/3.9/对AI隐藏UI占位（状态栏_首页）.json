@@ -1,17 +1,17 @@
 {
- "disabled": false,
- "findRegex": "/(?:<StatusPlaceHolderImpl\\/>|<首页>)/g",
  "id": "1c4011e2-9f51-4026-baa8-e42f460e97f7",
- "markdownOnly": false,
- "maxDepth": null,
- "minDepth": null,
+ "scriptName": "对AI隐藏UI占位（状态栏/首页）",
+ "disabled": false,
+ "runOnEdit": true,
+ "findRegex": "/(?:<StatusPlaceHolderImpl\\/>|<首页>)/g",
+ "replaceString": "",
+ "trimStrings": [],
  "placement": [
   2
  ],
- "promptOnly": true,
- "replaceString": "",
- "runOnEdit": true,
- "scriptName": "对AI隐藏UI占位（状态栏/首页）",
  "substituteRegex": 0,
- "trimStrings": []
+ "minDepth": null,
+ "maxDepth": null,
+ "markdownOnly": false,
+ "promptOnly": true
 }
