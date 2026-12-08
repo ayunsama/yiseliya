@@ -3,6 +3,7 @@
 // 策略: localStorage缓存秒启动(离线可用) + 后台检查更新提示刷新 + CDN三镜像容灾
 const _yzKey = 'iseria_cache_变量结构脚本';
 const _yzMirrors = [
+  'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@510297e/scripts/变量结构脚本.js',
   'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
   'https://fastly.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
   'https://testingcf.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
