@@ -1,10 +1,8 @@
 // 伊瑟利亚 · 变量结构脚本 — 远程加载器（缓存优先模式）
 // 真实代码: github.com/ayunsama/iseria-ui@main/scripts/变量结构脚本.js
 // 策略: localStorage缓存秒启动(离线可用) + 后台检查更新提示刷新 + CDN三镜像容灾
-const _yzKey = 'iseria_cache_变量结构脚本_2e449ab';
-try { localStorage.removeItem('iseria_cache_变量结构脚本'); } catch (_ce) {}
+const _yzKey = 'iseria_cache_变量结构脚本';
 const _yzMirrors = [
-  'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@2e449ab/scripts/变量结构脚本.js',
   'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
   'https://fastly.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
   'https://testingcf.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/变量结构脚本.js',
