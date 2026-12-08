@@ -934,6 +934,20 @@ ${Array.from({ length: 4 }, (_, i) => `
 <UpdateVariable><Analyze>ok</Analyze><JSONPatch>[]</JSONPatch></UpdateVariable>
 <StatusPlaceHolderImpl/>`,
     },
+    {
+      name: 'T13_COT_EN_TO_ZH_DIALOGUE (思维链英文草稿转中文对白无引号/尖括号冲突)',
+      cardPath,
+      presetPath,
+      raw: `<思维链>
+【时空】时期: 圣光历1497年 ｜ 时间: 清晨 ｜ 地点: 圣光城住宅
+【6. 剧情分流与机制调用】
+- 艾琳·卡文迪许(笑意)｜EN: "Isn't it almost time for your morning roll call at the bureau? Martha and the maids are looking after the baby—head out now before you're late for duty." → ZH: "差不多到市政厅点名的时候了吧？家里有玛莎夫人和女仆照看孩子，你快动身，别耽误了执勤。"
+</思维链>
+<content>
+{艾琳}<艾琳|笑意>差不多到市政厅点名的时候了吧？家里有玛莎夫人和女仆照看孩子，你快动身，别耽误了执勤。</艾琳>
+</content>
+<StatusPlaceHolderImpl/>`,
+    },
   ];
 
   return [...cases, ...synthetic];
