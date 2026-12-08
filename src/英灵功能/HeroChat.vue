@@ -42,13 +42,6 @@
       <div v-if="passiveNames.length" class="passive-tags">
         <span v-for="p in passiveNames" :key="p" class="passive-tag">{{ p }}</span>
       </div>
-      <div class="skill-row">
-        <button class="skill-btn" :disabled="!canRelease" :title="skillBtnTitle" @click="onReleaseSkill">
-          {{ skillName || '英灵技' }}
-        </button>
-        <span v-if="releaseMsg" class="release-msg">{{ releaseMsg }}</span>
-        <span v-else-if="!canRelease" class="release-hint">{{ skillBtnTitle }}</span>
-      </div>
     </div>
 
     <!-- 同伴状态条（好感度/位置/状态） -->

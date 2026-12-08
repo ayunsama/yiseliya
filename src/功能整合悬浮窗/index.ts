@@ -290,12 +290,11 @@ $(() => {
       console.warn('[功能整合悬浮窗] summary provider 注册失败', e);
     }
 
-    // ---- 注册脚本按钮（收敛为四枚：一键规划/推进/总结/英灵技）----
+    // ---- 注册脚本按钮（收敛为三枚：一键规划/推进/总结；英灵大招已统一由战斗中 <奥义演出> 自动触发）----
     replaceScriptButtons([
       { name: '✦ 一键规划', visible: true },
       { name: '🚀 生成推进', visible: true },
       { name: '📜 生成总结', visible: true },
-      { name: '⚡ 释放英灵技', visible: true },
     ]);
 
     const singletonState = getSingletonState();
@@ -571,12 +570,6 @@ $(() => {
       if (summary.loading) { toastr.info('正在总结中，请稍候...'); return; }
       summary.generateSummary(false).then(result => {
         if (result) toastr.success('剧情总结完成', '伊瑟利亚总结助手');
-      });
-    });
-    eventOn(getButtonEvent('⚡ 释放英灵技'), () => {
-      hero.releaseSpiritSkill().then(r => {
-        if (r.ok) toastr.success(r.msg, '英灵技');
-        else toastr.warning(r.msg, '英灵技');
       });
     });
 
