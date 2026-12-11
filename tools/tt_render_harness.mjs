@@ -58,7 +58,7 @@ const FALLBACK_GLOBAL_REGEXES = [
 
 const DEFAULT_PATHS = {
   settings: process.env.TT_SETTINGS_PATH || 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/settings.json',
-  preset: path.join(REPO_ROOT, 'dist/伊瑟利亚/预设/伊瑟利亚专属预设5.0.json'),
+  preset: path.join(REPO_ROOT, 'dist/伊瑟利亚/预设/伊瑟利亚专属预设5.1.json'),
   cardJson: path.join(REPO_ROOT, 'dist/伊瑟利亚/角色卡快照/伊瑟利亚大陆3.9.json'),
   liveChat: process.env.TT_CHAT_PATH || 'C:/Users/Administrator/AppData/Roaming/com.tauritavern.client/data/default-user/chats/伊瑟利亚大陆3.9/伊瑟利亚大陆3.9 - 2026-12-07@15h51m06s692ms.jsonl',
 };
