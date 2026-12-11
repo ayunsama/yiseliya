@@ -1,21 +1,25 @@
 // 伊瑟利亚 · 三合一悬浮窗 — 远程加载器（缓存优先模式）
-// 真实代码: github.com/ayunsama/iseria-ui@e32b251/scripts/三合一悬浮窗.js
+// 真实代码: github.com/ayunsama/iseria-ui@7304c0a/scripts/三合一悬浮窗.js
 // 策略: localStorage缓存秒启动(离线可用) + 后台检查更新提示刷新 + CDN三镜像容灾
-const _yzKey = 'iseria_cache_三合一悬浮窗_v36';
+const _yzKey = 'iseria_cache_三合一悬浮窗_v37';
+try { localStorage.removeItem('iseria_cache_三合一悬浮窗_v36'); } catch (_e) {}
 const _yzMirrors = [
-  'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@e32b251/scripts/三合一悬浮窗.js',
-  'https://fastly.jsdelivr.net/gh/ayunsama/iseria-ui@e32b251/scripts/三合一悬浮窗.js',
-  'https://testingcf.jsdelivr.net/gh/ayunsama/iseria-ui@e32b251/scripts/三合一悬浮窗.js',
+  'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@7304c0a/scripts/三合一悬浮窗.js',
+  'https://fastly.jsdelivr.net/gh/ayunsama/iseria-ui@7304c0a/scripts/三合一悬浮窗.js',
+  'https://testingcf.jsdelivr.net/gh/ayunsama/iseria-ui@7304c0a/scripts/三合一悬浮窗.js',
   'https://cdn.jsdelivr.net/gh/ayunsama/iseria-ui@main/scripts/三合一悬浮窗.js',
 ];
 async function _yzRun(_code, _src) {
+  let _burl = null;
   try {
-    const _burl = URL.createObjectURL(new Blob([_code], { type: 'text/javascript' }));
+    _burl = URL.createObjectURL(new Blob([_code], { type: 'text/javascript' }));
     await import(_burl);
     return true;
   } catch (_be) {
     console.warn('[伊瑟利亚外链脚本] ' + _src + ' Blob模块失败, 回退全局执行:', _be);
     try { (0, eval)(_code); return true; } catch (_e2) { return false; }
+  } finally {
+    if (_burl) { try { URL.revokeObjectURL(_burl); } catch (_re) {} }
   }
 }
 let _yzCached = null;
