@@ -45,6 +45,85 @@
     return { name: '普通', ...RANK_TABLE['普通'] };
   }
 
+  const CANONICAL_ATTRS = ['力量', '敏捷', '体质', '智力', '感知', '魅力'];
+
+  function canonicalStatKey(statKey) {
+    const raw = String(statKey || '').trim();
+    if (!raw) return '力量';
+    for (const k of CANONICAL_ATTRS) {
+      if (raw === k || raw.includes(k)) return k;
+    }
+    return raw;
+  }
+
+  function readActorAttr(actor, statKey) {
+    if (!actor || typeof actor !== 'object') return 10;
+    const rawKey = String(statKey || '').trim();
+    const canon = canonicalStatKey(rawKey);
+    const sources = [
+      actor.基础属性,
+      actor.属性,
+      actor.基础状态 && actor.基础状态.属性,
+    ];
+    for (const src of sources) {
+      if (!src || typeof src !== 'object') continue;
+      const candidate = src[canon] !== undefined ? src[canon] : src[rawKey];
+      if (candidate === undefined || candidate === null || candidate === '') continue;
+      const unwrapped = (typeof candidate === 'object')
+        ? (candidate.当前 ?? candidate.值 ?? candidate.基础 ?? candidate.value)
+        : candidate;
+      const n = Number(unwrapped);
+      if (Number.isFinite(n)) return n;
+    }
+    return 10;
+  }
+
+  function readActorRank(actor) {
+    if (!actor || typeof actor !== 'object') return '';
+    return actor.等阶 || (actor.基础状态 && actor.基础状态.等阶) || (actor.基础信息 && actor.基础信息.等阶) || '';
+  }
+
+  function getUserPersonaName(overrideName) {
+    const bad = (s) => !s || s === '{{user}}' || s === '主角' || s === '待定';
+    if (overrideName && !bad(String(overrideName).trim())) return String(overrideName).trim();
+    const wins = [root];
+    try { if (typeof window !== 'undefined') wins.push(window); } catch (_e) {}
+    try { if (typeof window !== 'undefined' && window.parent && window.parent !== window) wins.push(window.parent); } catch (_e) {}
+    for (const w of wins) {
+      if (!w) continue;
+      try {
+        const ctx = w.SillyTavern && typeof w.SillyTavern.getContext === 'function' ? w.SillyTavern.getContext() : null;
+        const n1 = ctx && typeof ctx.name1 === 'string' ? ctx.name1.trim() : '';
+        if (!bad(n1)) return n1;
+      } catch (_e) {}
+      try {
+        if (typeof w.substituteParams === 'function') {
+          const sub = String(w.substituteParams('{{user}}') || '').trim();
+          if (!bad(sub)) return sub;
+        }
+      } catch (_e) {}
+    }
+    return '';
+  }
+
+  function isHeroNameMatch(sd, name, userName) {
+    const n = String(name || '').trim();
+    if (!n || n === '主角' || n === '{{user}}') return true;
+    const h = sd && sd.主角;
+    if (!h || typeof h !== 'object') return false;
+    const storedNames = [
+      h.基础信息 && h.基础信息.姓名,
+      h.姓名,
+      h.基础状态 && h.基础状态.姓名,
+    ].map(x => String(x || '').trim()).filter(x => x && x !== '{{user}}' && x !== '待定');
+    for (const sn of storedNames) {
+      if (actorNameMatches(sn, n)) return true;
+    }
+    const persona = getUserPersonaName(userName);
+    if (persona && actorNameMatches(persona, n)) return true;
+    return false;
+  }
+
   function attrMod(val) {
     const n = Number(val);
     return Number.isFinite(n) ? Math.floor((n - 10) / 2) : 0;
@@ -414,10 +493,10 @@
     return map;
   }
 
-  function getActor(sd, name, inlineActors) {
+  function getActor(sd, name, inlineActors, userName) {
     const n = String(name || '').trim();
     if (sd) {
-      if (!n || n === '主角' || (sd.主角 && sd.主角.基础信息 && sd.主角.基础信息.姓名 === n)) {
+      if (isHeroNameMatch(sd, n, userName)) {
         return sd.主角 || null;
       }
       // 依次检索 同伴 / 契约兽 / 召唤物（精确匹配 → 边界别名匹配）
@@ -454,12 +533,12 @@
     return null;
   }
 
-  function isAllyActor(sd, name, actorObj) {
+  function isAllyActor(sd, name, actorObj, userName) {
     if (actorObj && !actorObj._isInline) return true;
     if (actorObj && actorObj._isInline && actorObj._isEnemy === false) return true;
     const n = String(name || '').trim();
     if (!n || !sd) return false;
-    if (n === '主角' || (sd.主角 && sd.主角.基础信息 && sd.主角.基础信息.姓名 === n)) return true;
+    if (isHeroNameMatch(sd, n, userName)) return true;
     for (const groupKey of ['同伴', '契约兽', '召唤物']) {
       const grp = sd[groupKey];
       if (!grp || typeof grp !== 'object') continue;
@@ -576,6 +655,7 @@
   function rewriteMessageWithResults(sd, rawText, options = {}) {
     const rng = options.rng || Math.random;
     const dicePool = options.dicePool || null;
+    const userName = options.userName || '';
     let text = String(rawText || '');
     let changed = false;
     const summary = [];
@@ -675,15 +755,15 @@
           const { positional, named } = parseCallArgs(argStr);
           const actorName = named['角色'] || positional[0] || '主角';
           const extra = parseInt(named['加值'] || positional[1] || '0', 10) || 0;
-          const actor = getActor(sd, actorName, inlineActors);
+          const actor = getActor(sd, actorName, inlineActors, userName);
           let aMod = 0;
-          if (actor && actor.基础属性 && actor.基础属性['敏捷'] !== undefined) {
-            aMod = attrMod(actor.基础属性['敏捷']);
+          if (actor && (actor.基础属性 || actor.属性 || (actor.基础状态 && actor.基础状态.属性))) {
+            aMod = attrMod(readActorAttr(actor, '敏捷'));
           } else if (actor && typeof actor._inlineInitMod === 'number') {
             aMod = actor._inlineInitMod;
           }
           const rankOverride = named['位阶'] || named['等阶'] || positional[2];
-          const rk = getRankInfo(rankOverride || (actor && actor.等阶));
+          const rk = getRankInfo(rankOverride || readActorRank(actor));
           const d20 = consumePooledDie(20, rng, dicePool);
           const total = d20 + aMod + rk.bonus + extra;
           summary.push(`${actorName}先攻:${total}`);
@@ -694,7 +774,8 @@
           changed = true;
           const { positional, named } = parseCallArgs(argStr);
           const actorName = named['角色'] || positional[0] || '主角';
-          const statKey = named['属性'] || positional[1] || '力量';
+          const rawStatKey = named['属性'] || positional[1] || '力量';
+          const statKey = canonicalStatKey(rawStatKey);
           const hasNamedDc = named['DC'] !== undefined || named['难度'] !== undefined;
           const rawDc = hasNamedDc ? (named['DC'] ?? named['难度']) : positional[2];
           const dcParsed = parseInt(rawDc, 10);
@@ -702,7 +783,7 @@
           // 兼容混合参数：若 DC 通过命名传入（如 @roll(主角, 力量, DC=15, 4)），则位置加值落在 positional[2]
           const extraRaw = named['加值'] !== undefined ? named['加值'] : (hasNamedDc ? positional[2] : positional[3]);
           const extra = parseInt(extraRaw || '0', 10) || 0;
-          const actor = getActor(sd, actorName, inlineActors);
+          const actor = getActor(sd, actorName, inlineActors, userName);
           const isSaveRoll = isSaveCellContext(beforeCtx);
           const prevCell = String(beforeCtx || '').slice(Math.max(String(beforeCtx || '').lastIndexOf('\n'), String(beforeCtx || '').lastIndexOf('|')) + 1);
           const isBrief = /^(true|1|是)$/i.test(String(named['简洁'] || '')) || isSaveRoll;
@@ -716,10 +797,10 @@
             summary.push(`${actorName}已倒下无法行动`);
             return `【${actorName}已倒下/已击破，无法行动】`;
           }
-          const statVal = (actor && actor.基础属性 && actor.基础属性[statKey]) ?? 10;
+          const statVal = readActorAttr(actor, rawStatKey);
           const sMod = attrMod(statVal);
           const rankOverride = named['位阶'] || named['等阶'] || (hasNamedDc ? positional[3] : positional[4]);
-          const rk = getRankInfo(rankOverride || (actor && actor.等阶));
+          const rk = getRankInfo(rankOverride || readActorRank(actor));
           const d20 = consumePooledDie(20, rng, dicePool);
           const total = d20 + sMod + rk.bonus + extra;
           const outcome = d20 === 20 ? '大成功' : (d20 === 1 ? '大失败' : (total >= dc ? '成功' : '失败'));
@@ -740,7 +821,7 @@
           changed = true;
           const { positional, named } = parseCallArgs(argStr);
           const actorName = named['角色'] || positional[0] || '主角';
-          const actor = getActor(sd, actorName, inlineActors);
+          const actor = getActor(sd, actorName, inlineActors, userName);
           if (isActorDefeated(actor) || isActorInstantDead(actor)) return '已倒下，无消耗';
           const out = [];
           for (const k of ['HP', 'MP', 'SP']) {
@@ -817,14 +898,14 @@
           const resistParsed = resistStr === '' ? NaN : Number(resistStr);
           const resist = Number.isFinite(resistParsed) ? resistParsed : 1;
 
-          const attacker = getActor(sd, atkName, inlineActors);
+          const attacker = getActor(sd, atkName, inlineActors, userName);
           if (isActorDefeated(attacker) || isActorInstantDead(attacker)) {
             lastComputedDmg = 0;
             return `已倒下/已击破，攻击取消（0 点伤害）`;
           }
 
           const rankOverride = named['位阶'] || named['等阶'] || positional[5];
-          const rk = getRankInfo(rankOverride || (attacker && attacker.等阶));
+          const rk = getRankInfo(rankOverride || readActorRank(attacker));
           const rolled = rollFormula(formula, isCrit, rng, dicePool);
           const finalDmg = Math.max(0, Math.round(rolled.total * rk.mult * resist));
           lastComputedDmg = finalDmg;
@@ -832,8 +913,8 @@
           const defTargets = splitTargetList(defName, sd, inlineActors);
           const hpTags = [];
           for (const dt of (defTargets.length ? defTargets : [defName])) {
-            const defender = getActor(sd, dt, inlineActors);
-            const isAllyDef = isAllyActor(sd, dt, defender);
+            const defender = getActor(sd, dt, inlineActors, userName);
+            const isAllyDef = isAllyActor(sd, dt, defender, userName);
             if (defender && !defender._isInline && defender.基础状态 && defender.基础状态.HP) {
               const b = defender.基础状态.HP, p = b.当前;
               b.当前 = clamp(b.当前 - finalDmg, 0, b.最大);
@@ -890,7 +971,7 @@
 
           // 0 HP 已击破/濒死或瞬间死亡者禁止施放治疗
           if (casterName) {
-            const casterActor = getActor(sd, casterName, inlineActors);
+            const casterActor = getActor(sd, casterName, inlineActors, userName);
             if (isActorDefeated(casterActor) || isActorInstantDead(casterActor)) {
               summary.push(`${casterName}已倒下无法施法治疗`);
               return `【${casterName}已倒下/已击破，无法施法治疗】`;
@@ -917,7 +998,7 @@
 
           const parts = [];
           for (const tName of targets) {
-            const targetActor = getActor(sd, tName, inlineActors);
+            const targetActor = getActor(sd, tName, inlineActors, userName);
             if (isActorInstantDead(targetActor)) {
               summary.push(`治疗无效→${tName}(瞬间死亡)`);
               parts.push(`（${tName} 已瞬间死亡，无法以普通治疗拉起）`);
@@ -984,8 +1065,8 @@
 
       // 2.1 @roll 结果回填到紧随其后的「判定结果: ...」占位符或 AI 提前瞎编的成功/失败
       (function backfillRollOutcomes() {
-        const placeholderRe = /((?:判定结果|最终结果|结果)\s*[:：]\s*)(?:[\[【]?\s*(?:待后台回填|待回填|待判定|待结算|待自动回填|待计算)\s*[\]】]?|\[?\s*成功\s*\/\s*失败(?:\s*\/\s*大成功(?:\(自然20\))?\s*\/\s*大失败(?:\(自然1\))?)?\s*\]?|[\[【]?\s*(?:大成功(?:\(自然20\))?|大失败(?:\(自然1\))?|成功|失败)\s*[\]】]?)(?=\s*(?:\||$))/g;
-        const lines = seg.split('\n');
+        const placeholderRe = /((?:判定结果|最终结果|结果)\s*[:：]\s*)(?:[\[【（(]\s*(?:待后台回填|待回填|待脚本裁定|待裁定|待脚本回填|待脚本判定|待脚本结算|待系统裁定|待系统回填|待判定|待结算|待自动回填|待计算)\s*[\]】）)]|(?:待后台回填|待回填|待脚本裁定|待裁定|待脚本回填|待脚本判定|待脚本结算|待系统裁定|待系统回填|待判定|待结算|待自动回填|待计算)|\[?\s*成功\s*\/\s*失败(?:\s*\/\s*大成功(?:\(自然20\))?\s*\/\s*大失败(?:\(自然1\))?)?\s*\]?|[\[【]\s*(?:大成功(?:\(自然20\))?|大失败(?:\(自然1\))?|成功|失败)\s*[\]】]|(?:大成功(?:\(自然20\))?|大失败(?:\(自然1\))?|成功|失败))(?=\s*(?:\||$))/g;
+        const lines = seg.split(/(?<=\|)|(?=\n)/);
         let lastRollLabel = null;
         let anyUpdated = false;
         for (let i = 0; i < lines.length; i++) {
@@ -1009,6 +1090,7 @@
           }
           if (lastRollLabel) {
             const replaced = line.replace(placeholderRe, function (_m, prefix) {
+              if (!lastRollLabel) return _m;
               anyUpdated = true;
               changed = true;
               const out = lastRollLabel;
@@ -1021,7 +1103,7 @@
             lastRollLabel = null;
           }
         }
-        if (anyUpdated) seg = lines.join('\n');
+        if (anyUpdated) seg = lines.join('');
       })();
 
       return seg;
@@ -1036,7 +1118,7 @@
       text = replaceBalancedCall(text, resKey, function (argStr, beforeContext) {
         changed = true;
         const targetName = String(argStr || '').trim().replace(/^['"]|['"]$/g, '');
-        const actor = getActor(sd, targetName, inlineActors);
+        const actor = getActor(sd, targetName, inlineActors, userName);
         if (actor && actor.基础状态 && actor.基础状态[upperKey]) {
           const bar = actor.基础状态[upperKey];
           return `${bar.当前}/${bar.最大}`;
@@ -1068,16 +1150,89 @@
   }
 
   root.__iseriaAutoEngine = {
-    version: '2.6',
+    version: '2.7',
     RANK_TABLE,
     getRankInfo,
     attrMod,
+    canonicalStatKey,
+    readActorAttr,
     rollFormula,
     evalMathExpr,
     normalizeDate,
     guardResourcesAndBuffs,
     rewriteMessageWithResults
   };
+
+  function getMvuApi() {
+    if (root.Mvu && typeof root.Mvu.getMvuData === 'function') return root.Mvu;
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent.Mvu && typeof window.parent.Mvu.getMvuData === 'function') {
+        return window.parent.Mvu;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  function hasValidHeroStatData(sd) {
+    return !!(sd && typeof sd === 'object' && sd.主角 && typeof sd.主角 === 'object' && (sd.主角.基础属性 || sd.主角.基础状态 || sd.主角.基础信息));
+  }
+
+  function readLatestStatData(lastMsgId) {
+    const mvu = getMvuApi();
+    const numId = Number(lastMsgId);
+    // 1. 优先读取 MVU 消息级变量（状态栏加点/开局建档均落盘于 message 级）
+    if (mvu) {
+      const tryIds = ['latest'];
+      if (Number.isFinite(numId) && numId >= 0) {
+        tryIds.push(numId);
+        for (let k = 1; k <= 3 && numId - k >= 0; k++) tryIds.push(numId - k);
+      }
+      for (const mid of tryIds) {
+        try {
+          const mvuObj = mvu.getMvuData({ type: 'message', message_id: mid });
+          if (mvuObj && hasValidHeroStatData(mvuObj.stat_data)) {
+            return { sd: mvuObj.stat_data, mvuObj, mvu, scope: 'mvu-message', messageId: mid };
+          }
+        } catch (_e) {}
+      }
+      try {
+        const mvuChat = mvu.getMvuData({ type: 'chat' });
+        if (mvuChat && hasValidHeroStatData(mvuChat.stat_data)) {
+          return { sd: mvuChat.stat_data, mvuObj: mvuChat, mvu, scope: 'mvu-chat', messageId: null };
+        }
+      } catch (_e) {}
+    }
+    // 2. 回退读取 JS-Slash-Runner 消息级变量
+    if (typeof root.getVariables === 'function' && Number.isFinite(numId) && numId >= 0) {
+      for (let k = 0; k <= 3 && numId - k >= 0; k++) {
+        try {
+          const mv = root.getVariables({ type: 'message', message_id: numId - k });
+          if (mv && hasValidHeroStatData(mv.stat_data)) {
+            return { sd: mv.stat_data, container: mv, scope: 'vars-message', messageId: numId - k };
+          }
+        } catch (_e) {}
+      }
+    }
+    // 3. 回退读取聚合变量 getAllVariables()
+    if (typeof root.getAllVariables === 'function') {
+      try {
+        const all = root.getAllVariables();
+        if (all && hasValidHeroStatData(all.stat_data)) {
+          return { sd: all.stat_data, container: all, scope: 'vars-all', messageId: null };
+        }
+      } catch (_e) {}
+    }
+    // 4. 最终兜底 chat 级变量
+    if (typeof root.getVariables === 'function') {
+      try {
+        const cv = root.getVariables({ type: 'chat' }) || {};
+        if (cv.stat_data) {
+          return { sd: cv.stat_data, container: cv, scope: 'vars-chat', messageId: null };
+        }
+      } catch (_e) {}
+    }
+    return { sd: null, scope: 'none', messageId: null };
+  }
 
   // 酒馆运行时自动挂载：双通道（MVU VARIABLE_UPDATE_ENDED + 酒馆 MESSAGE_RECEIVED / GENERATION_ENDED 兜底）
   if (typeof root.eventOn === 'function') {
@@ -1100,32 +1255,41 @@
           }
         } catch (_he) {}
 
-        let sd = statDataOverride;
-        let fullChatVars = null;
-        if (!sd && typeof root.getVariables === 'function') {
-          try {
-            fullChatVars = root.getVariables({ type: 'chat' }) || {};
-            sd = fullChatVars.stat_data || null;
-          } catch (_ve) {}
-        }
+        const loaded = statDataOverride
+          ? { sd: statDataOverride, scope: 'override', messageId: last.message_id }
+          : readLatestStatData(last.message_id);
+        const sd = loaded.sd;
 
         const hasMacro = HAS_MACRO_RE.test(last.message);
         if (!hasMacro && !statDataOverride) return;
 
+        const origMessage = last.message;
         const activePool = getSharedDicePool(root);
-        const res = rewriteMessageWithResults(sd || {}, last.message, { historyTexts, dicePool: activePool });
+        const res = rewriteMessageWithResults(sd || {}, origMessage, { historyTexts, dicePool: activePool });
         if (res.changed && activePool) activePool.consumed = true;
         if (res.changed && typeof root.setChatMessages === 'function') {
           await root.setChatMessages([{ message_id: last.message_id, message: res.text }], { refresh: 'affected' });
-          if (shouldSyncVars && fullChatVars && sd && typeof root.replaceVariables === 'function') {
+          const mutatedResources = /@(?:dmg|heal|cost)\(|<休息结算\s+/i.test(origMessage) || (res.guardLogs && res.guardLogs.length > 0);
+          if (shouldSyncVars && sd && mutatedResources) {
             try {
-              fullChatVars.stat_data = sd;
-              await root.replaceVariables(fullChatVars, { type: 'chat' });
+              if ((loaded.scope === 'mvu-message' || loaded.scope === 'mvu-chat') && loaded.mvu && typeof loaded.mvu.replaceMvuData === 'function' && loaded.mvuObj) {
+                loaded.mvuObj.stat_data = sd;
+                const opt = loaded.scope === 'mvu-message'
+                  ? { type: 'message', message_id: loaded.messageId }
+                  : { type: 'chat' };
+                await loaded.mvu.replaceMvuData(loaded.mvuObj, opt);
+              } else if (loaded.scope === 'vars-message' && loaded.container && typeof root.replaceVariables === 'function') {
+                loaded.container.stat_data = sd;
+                await root.replaceVariables(loaded.container, { type: 'message', message_id: loaded.messageId });
+              } else if (loaded.scope === 'vars-chat' && loaded.container && typeof root.replaceVariables === 'function') {
+                loaded.container.stat_data = sd;
+                await root.replaceVariables(loaded.container, { type: 'chat' });
+              }
             } catch (_se) {}
           }
         }
       } catch (e) {
-        console.error('[叙事减负自动化脚本 v2.2]', e);
+        console.error('[叙事减负自动化脚本 v2.7]', e);
       } finally {
         _busy = false;
       }
@@ -1232,7 +1396,7 @@
         root.eventOn(evName, function () {
           setTimeout(function () {
             processLatestMessage(null, true);
-          }, 160);
+          }, 450);
         });
       }
     } catch (_te) {}
