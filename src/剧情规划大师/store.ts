@@ -663,15 +663,15 @@ export const usePlotPlannerStore = defineStore('plotPlanner', () => {
         let raw: any;
         const mvu = (window as any).Mvu;
         if (mvu?.getMvuData) {
-          const d = mvu.getMvuData({ type: 'chat' });
-          raw = d?.stat_data?.[key];
+          const dLatest = mvu.getMvuData({ type: 'message', message_id: 'latest' });
+          raw = dLatest?.stat_data?.[key];
           if (!raw) {
-            const d2 = mvu.getMvuData({ type: 'message', message_id: 'latest' });
-            raw = d2?.stat_data?.[key];
+            const dChat = mvu.getMvuData({ type: 'chat' });
+            raw = dChat?.stat_data?.[key];
           }
         }
+        if (!raw) { const d = getVariables({ type: 'message', message_id: 'latest' }); raw = d?.stat_data?.[key]; }
         if (!raw) { const d = getVariables({ type: 'chat' }); raw = d?.stat_data?.[key]; }
-        if (!raw) { const d = getVariables({ type: 'message', message_id: -1 }); raw = d?.stat_data?.[key]; }
         if (raw && typeof raw === 'object') {
           for (const k of Object.keys(raw).filter(k => k.trim())) {
             names.add(k);
@@ -680,7 +680,13 @@ export const usePlotPlannerStore = defineStore('plotPlanner', () => {
               const obj = raw[k];
               if (obj && typeof obj === 'object') {
                 const 基础 = obj.基础状态 || obj.基础状态面板 || {};
-                if (基础?.HP || obj.HP) bits.push(`HP:${基础?.HP ?? obj.HP}`);
+                const hpRaw = 基础?.HP ?? obj.HP;
+                if (hpRaw !== undefined && hpRaw !== null) {
+                  const hpText = typeof hpRaw === 'object'
+                    ? (Array.isArray(hpRaw) ? `${hpRaw[0] ?? 0}/${hpRaw[1] ?? 0}` : `${hpRaw.当前 ?? hpRaw.current ?? 0}/${hpRaw.最大 ?? hpRaw.max ?? 0}`)
+                    : String(hpRaw);
+                  bits.push(`HP:${hpText}`);
+                }
                 const loc = obj.位置 || obj.当前位置 || 基础?.位置;
                 if (loc) bits.push(`位置:${loc}`);
                 const st = obj.自身状态 || 基础?.自身状态;
@@ -823,9 +829,10 @@ export const usePlotPlannerStore = defineStore('plotPlanner', () => {
       const mvu = (window as any).Mvu;
       let stat: any;
       if (mvu?.getMvuData) {
-        stat = mvu.getMvuData({ type: 'chat' })?.stat_data;
-        if (!stat) stat = mvu.getMvuData({ type: 'message', message_id: 'latest' })?.stat_data;
+        stat = mvu.getMvuData({ type: 'message', message_id: 'latest' })?.stat_data;
+        if (!stat) stat = mvu.getMvuData({ type: 'chat' })?.stat_data;
       }
+      if (!stat) stat = getVariables({ type: 'message', message_id: 'latest' })?.stat_data;
       if (!stat) stat = getVariables({ type: 'chat' })?.stat_data;
       const world = stat?.世界 || {};
       return String(world.当前地点 || world.当前位置 || '');
@@ -839,9 +846,10 @@ export const usePlotPlannerStore = defineStore('plotPlanner', () => {
       const mvu = (window as any).Mvu;
       let stat: any;
       if (mvu?.getMvuData) {
-        stat = mvu.getMvuData({ type: 'chat' })?.stat_data;
-        if (!stat) stat = mvu.getMvuData({ type: 'message', message_id: 'latest' })?.stat_data;
+        stat = mvu.getMvuData({ type: 'message', message_id: 'latest' })?.stat_data;
+        if (!stat) stat = mvu.getMvuData({ type: 'chat' })?.stat_data;
       }
+      if (!stat) stat = getVariables({ type: 'message', message_id: 'latest' })?.stat_data;
       if (!stat) stat = getVariables({ type: 'chat' })?.stat_data;
       const findLoc = (obj: any): string => {
         if (!obj || typeof obj !== 'object') return '';

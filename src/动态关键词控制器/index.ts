@@ -43,6 +43,32 @@ const COUNTRIES: {
   entryNames: string[];
 }[] = [
   {
+    name: '阿尔比恩王国',
+    aliases: ['阿尔比恩', '王都', '坎特伯里', '格洛斯特', '圣都', '林登', '哈沃德', '东境', '西境', '南境', '北境'],
+    entryNames: [
+      '势力/阿尔比恩王国/历史脉络',
+      '势力/阿尔比恩王国/秘库',
+      '地点/阿尔比恩王国',
+    ],
+  },
+  {
+    name: '莫尔加纳',
+    aliases: ['铁锚营', '蚀骨域', '黯渊', '潮息带', '第七站', '魔王巢穴'],
+    entryNames: [
+      '地点/莫尔加纳',
+      '世界/莫尔加纳',
+    ],
+  },
+  {
+    name: '乌尔坎',
+    aliases: ['新大陆', '新梅萨利亚', '帝国堡', '蓝光谷', '希索拉坎', '泥心城', '蜥蜴种帝国'],
+    entryNames: [
+      '地点/乌尔坎',
+      '势力/乌尔坎',
+      '世界/乌尔坎',
+    ],
+  },
+  {
     name: '卡兰蒂亚合众城邦',
     aliases: ['卡兰蒂亚', '合众城邦'],
     entryNames: [
@@ -62,6 +88,7 @@ const COUNTRIES: {
     name: '乌尔加特汗国',
     aliases: ['乌尔加特', '汗国'],
     entryNames: [
+      '势力/乌尔加特/历史脉络',
       '势力/乌尔加特汗国/历史脉络',
       '地点/乌尔加特汗国',
     ],
@@ -150,11 +177,14 @@ async function getWorldbookName(): Promise<string> {
   return name;
 }
 
-/** 从 MVU 变量中提取当前位置文本 */
-function getLocationTextSync(): string {
+/** 从 MVU 变量（优先回调传入的 stat_data）中提取当前位置文本 */
+function getLocationTextSync(statDataOverride?: any): string {
   try {
-    const data = Mvu.getMvuData({ type: 'message', message_id: 'latest' });
-    const sd = data?.stat_data;
+    let sd = statDataOverride;
+    if (!sd) {
+      const data = Mvu.getMvuData({ type: 'message', message_id: 'latest' });
+      sd = data?.stat_data;
+    }
     const loc1: string = sd?.世界?.当前位置 ?? '';
     const loc2: string = sd?.世界?.当前地点 ?? '';
     return [loc1, loc2].filter(Boolean).join(' ').trim();
@@ -165,14 +195,27 @@ function getLocationTextSync(): string {
 
 // ── 缓存上一次注入的国家和内容，避免重复读取世界书 ──
 let _lastInjectedCountry: string | null = null;
-let _lastInjectedContent: string = '';
+let _hasInjectedState = false;
 let _uninjectCurrent: (() => void) | null = null;
 
-/** 核心注入函数：读取匹配国家的世界书条目内容，注入到提示词中 */
-async function injectCountryWorldbook(): Promise<void> {
+function clearCurrentInjection(): void {
+  if (_uninjectCurrent) {
+    try {
+      _uninjectCurrent();
+    } catch {
+      // ignore
+    }
+    _uninjectCurrent = null;
+  }
+  _lastInjectedCountry = null;
+  _hasInjectedState = false;
+}
+
+/** 核心注入函数：读取匹配国家已关闭的世界书条目内容，注入到提示词中 */
+async function injectCountryWorldbook(statDataOverride?: any): Promise<void> {
   try {
     const worldbookName = await getWorldbookName();
-    const locationText = getLocationTextSync();
+    const locationText = getLocationTextSync(statDataOverride);
 
     if (!locationText) {
       console.log('⚠️ [动态关键词控制器] 未获取到位置信息');
@@ -182,44 +225,46 @@ async function injectCountryWorldbook(): Promise<void> {
     const matched = matchCountry(locationText);
     const countryName = matched?.name || null;
 
-    // ── 如果国家没变且已有注入内容，跳过重复读取 ──
-    if (countryName === _lastInjectedCountry && _lastInjectedContent) {
+    // ── 如果国家没变且已处理过，跳过重复读取 ──
+    if (_hasInjectedState && countryName === _lastInjectedCountry) {
       return;
     }
 
-    // ── 读取世界书所有条目（即使已关闭也能读取） ──
+    // ── 读取世界书所有条目，仅筛选「已关闭」且名称匹配当前国家的条目，避免与已启用条目重复注入 ──
     const allEntries = await getWorldbook(worldbookName);
-
-    // ── 筛选出名称匹配当前国家的条目 ──
-    const matchedEntries = matched
-      ? allEntries.filter(entry => isEntryForCountry(entry.name || '', matched))
+    const matchedDisabledEntries = matched
+      ? allEntries.filter(entry => entry.enabled === false && isEntryForCountry(entry.name || '', matched))
       : [];
+
+    // ── 取消旧注入 ──
+    if (_uninjectCurrent) {
+      _uninjectCurrent();
+      _uninjectCurrent = null;
+    }
+
+    // ── 国家已识别但其世界书条目均由酒馆原生启用时：仅清除旧国家注入，不再误注「未识别荒野」提示 ──
+    if (matched && matchedDisabledEntries.length === 0) {
+      _lastInjectedCountry = countryName;
+      _hasInjectedState = true;
+      console.log(`📌 [动态关键词控制器] ${countryName} | 条目均已原生启用，跳过重复注入`);
+      return;
+    }
 
     // ── 拼接注入内容 ──
     let injectContent: string;
     let logCountry: string;
 
-    if (matchedEntries.length > 0) {
-      injectContent = matchedEntries
+    if (matchedDisabledEntries.length > 0) {
+      injectContent = matchedDisabledEntries
         .map(entry => {
           const header = `【${entry.name}】`;
           return `${header}\n${entry.content}`;
         })
         .join('\n\n');
       logCountry = countryName!;
-    } else if (matched) {
-      // 匹配到了国家，但该国家没有对应的世界书条目
-      injectContent = DEFAULT_INJECT_CONTENT;
-      logCountry = countryName!;
     } else {
       injectContent = DEFAULT_INJECT_CONTENT;
       logCountry = '未识别区域';
-    }
-
-    // ── 取消旧注入 ──
-    if (_uninjectCurrent) {
-      _uninjectCurrent();
-      _uninjectCurrent = null;
     }
 
     // ── 执行新注入 ──
@@ -238,9 +283,9 @@ async function injectCountryWorldbook(): Promise<void> {
 
     _uninjectCurrent = result.uninject;
     _lastInjectedCountry = countryName;
-    _lastInjectedContent = injectContent;
+    _hasInjectedState = true;
 
-    const matchedCount = matchedEntries.length;
+    const matchedCount = matchedDisabledEntries.length;
     console.log(
       `📌 [动态关键词控制器] ${logCountry} | 读取 ${matchedCount} 条已关闭的条目 | 已注入提示词`,
     );
@@ -254,13 +299,18 @@ async function injectCountryWorldbook(): Promise<void> {
 // ═══════════════════════════════════════════════
 
 $(() => {
+  const _eventStops: Array<{ stop?: () => void }> = [];
+  let _disposed = false;
+
   waitGlobalInitialized('Mvu')
     .then(async () => {
+      if (_disposed) return;
       console.log('✅ [动态关键词控制器] MVU 框架已就绪');
 
       // ── 等待变量数据就绪 ──
       await new Promise<void>(resolve => {
         const check = () => {
+          if (_disposed) return resolve();
           try {
             const data = Mvu.getMvuData({ type: 'message', message_id: 'latest' });
             if (data?.stat_data != null) return resolve();
@@ -272,26 +322,41 @@ $(() => {
         check();
       });
 
+      if (_disposed) return;
       console.log('✅ [动态关键词控制器] 变量数据已就绪');
 
       // ── 首次注入 ──
       await injectCountryWorldbook();
 
       // ── 在每次 AI 生成前注入（保证提示词始终包含当前地点的世界书信息） ──
-      eventOn(tavern_events.GENERATION_AFTER_COMMANDS, async () => {
-        await injectCountryWorldbook();
-      });
+      _eventStops.push(
+        eventOn(tavern_events.GENERATION_AFTER_COMMANDS, async () => {
+          await injectCountryWorldbook();
+        }),
+      );
 
-      // ── 监听 MVU 变量更新，位置变化时立即更新注入 ──
-      eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, async () => {
-        const oldCountry = _lastInjectedCountry;
-        await injectCountryWorldbook();
-        if (oldCountry !== _lastInjectedCountry) {
-          console.log(
-            `🔄 [动态关键词控制器] 地点变更: "${oldCountry || '未知'}" → "${_lastInjectedCountry || '未知'}"`,
-          );
-        }
-      });
+      // ── 监听 MVU 变量更新，优先读取回调 variables 中的最新 stat_data ──
+      _eventStops.push(
+        eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, async (variables?: any) => {
+          const oldCountry = _lastInjectedCountry;
+          await injectCountryWorldbook(variables?.stat_data);
+          if (oldCountry !== _lastInjectedCountry) {
+            console.log(
+              `🔄 [动态关键词控制器] 地点变更: "${oldCountry || '未知'}" → "${_lastInjectedCountry || '未知'}"`,
+            );
+          }
+        }),
+      );
+
+      // ── 切换聊天时清空缓存与旧注入，防止跨聊天串台 ──
+      if (tavern_events.CHAT_CHANGED) {
+        _eventStops.push(
+          eventOn(tavern_events.CHAT_CHANGED, () => {
+            clearCurrentInjection();
+            console.log('🧹 [动态关键词控制器] 切换聊天，已清理注入缓存');
+          }),
+        );
+      }
 
       console.log('✅ [动态关键词控制器] 已启动');
     })
@@ -299,12 +364,17 @@ $(() => {
       console.error('❌ [动态关键词控制器] 初始化失败:', error);
     });
 
-  // ── 卸载时清理注入 ──
+  // ── 卸载时清理注入与全部监听 ──
   $(window).on('pagehide', () => {
-    if (_uninjectCurrent) {
-      _uninjectCurrent();
-      _uninjectCurrent = null;
+    _disposed = true;
+    for (const h of _eventStops.splice(0)) {
+      try {
+        h?.stop?.();
+      } catch {
+        // ignore
+      }
     }
+    clearCurrentInjection();
     console.log('👋 [动态关键词控制器] 已卸载');
   });
 });

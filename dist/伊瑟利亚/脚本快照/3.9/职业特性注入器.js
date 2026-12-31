@@ -223,11 +223,11 @@
   function resolveJobKey(name) {
     const s = String(name || '').trim();
     if (LIB[s]) return s;
-    const m1 = s.match(/^(.*?)（([^）]*)）$/);
+    const stripped = s.replace(/[（(【\[][^）)】\]]*[）)】\]]/g, '').trim();
+    if (stripped && LIB[stripped]) return stripped;
+    const m1 = s.match(/^([^（(【\[]+)[（(【\[]/);
     if (m1 && LIB[m1[1].trim()]) return m1[1].trim();
-    const m2 = s.match(/^([^\[\(]+)\[/);
-    if (m2 && LIB[m2[1].trim()]) return m2[1].trim();
-    const dot = s.split('·')[0].trim();
+    const dot = (stripped || s).split('·')[0].trim();
     if (LIB[dot]) return dot;
     return s;
   }

@@ -930,7 +930,7 @@ function endBattleManually(): void {
 function resolveMainName(name: string): string {
   const n = String(name || '').trim();
   if (!n) return n;
-  if (n === '主角' || n === '玩家' || n === '[USER]') return '主角';
+  if (n === '主角' || n === '玩家' || n === '[USER]' || n === '{{user}}') return '主角';
   const allyNames = allies.value.filter(a => a.kind !== '主角').map(a => a.name);
   const enemyNames = Object.keys(snap.value.enemies || {});
   if (allyNames.includes(n) || enemyNames.includes(n)) return n;
@@ -982,10 +982,11 @@ function advanceTurn(text: string): void {
     const roundTitleMs = String(text || '').match(/([^\s，,。]+)的回合/g) || [];
     roundTitleMs.forEach(m => { const n = m.replace(/的回合$/, ''); if (n) acted.push(n); });
 
-    // 2) 显式轮次（兼容 轮次: 2 / 第2轮）
-    const roundM = String(text || '').match(/(?:轮次[:：]|第)\s*(\d+)\s*(?:轮)?/);
-    if (roundM && parseInt(roundM[1], 10) !== cur.round) {
-      cur.round = parseInt(roundM[1], 10);
+    // 2) 显式轮次（仅匹配 轮次:2 / 第2轮 / 第2回合，避免「第3箭」「第1次」误劫持轮次）
+    const roundM = String(text || '').match(/(?:轮次\s*[:：]\s*(\d+)|第\s*(\d+)\s*(?:轮|回合))/);
+    const parsedRound = roundM ? parseInt(roundM[1] || roundM[2], 10) : NaN;
+    if (Number.isFinite(parsedRound) && parsedRound !== cur.round) {
+      cur.round = parsedRound;
       cur.actedRound = [];
       if (!Array.isArray(cur.log)) cur.log = [];
       cur.log.push(`⏳ 进入第 ${cur.round} 轮`);
@@ -1210,6 +1211,8 @@ async function sendWithText(text: string, silent: boolean): Promise<void> {
 
 // ---- 挂载初始化 ----
 let timer: ReturnType<typeof setInterval> | null = null;
+let mvuListenerStop: { stop?: () => void } | null = null;
+let mvuRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 从开战楼层消息解析快照 + 生成开战前情（流式完成后再调一次确保数据完整）。
  * 规则：只取「触发行（⚔️战斗轮 / 【战斗开始】）之后」的内容作为开战前情（折叠）；
@@ -1319,14 +1322,20 @@ onMounted(() => {
   timer = setInterval(refreshSnapshot, 1200);
   try {
     if (typeof Mvu !== 'undefined' && Mvu.events) {
-      eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, () => setTimeout(refreshSnapshot, 300));
+      mvuListenerStop = eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, () => {
+        if (mvuRefreshTimer) clearTimeout(mvuRefreshTimer);
+        mvuRefreshTimer = setTimeout(refreshSnapshot, 300);
+      });
     }
   } catch { /* ignore */ }
   // 自动行动由 prompt 层驱动（AI 在同一回复中按序处理非主角单位），不再前端自动发送
 });
 
 onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
+  if (timer) { clearInterval(timer); timer = null; }
+  if (mvuRefreshTimer) { clearTimeout(mvuRefreshTimer); mvuRefreshTimer = null; }
+  try { mvuListenerStop?.stop?.(); } catch { /* ignore */ }
+  mvuListenerStop = null;
 });
 </script>
 

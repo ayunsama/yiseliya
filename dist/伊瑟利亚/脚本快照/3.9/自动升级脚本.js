@@ -88,7 +88,7 @@
     { min: 9, max: 12, rank: '精英' },
     { min: 13, max: 16, rank: '史诗' },
     { min: 17, max: 20, rank: '传说' },
-    { min: 21, max: 25, rank: '神话' }
+    { min: 21, max: Infinity, rank: '神话' }
   ];
 
   function getRankByLevel(level) {
@@ -138,6 +138,18 @@
     '寻草射手': { HP: 'd8', MP: 'd6', sp: 4 }, '咩语神官': { HP: 'd8', MP: 'd8', sp: 4 },
     '邪术师': { HP: 'd6', MP: 'd8', sp: 3 },
     '魔兽使': { HP: 'd8', SP: 'd6', MP: 'd4', sp: 4, mpKey: 'wis' },
+    '驭械术士': { HP: 'd8', MP: 'd6', sp: 4 },
+    // ===== 见习/学徒职业（与开局创建器一致） =====
+    '学徒': { HP: 'd6', sp: 2 },
+    '战士学徒': { HP: 'd8', sp: 2 },
+    '骑士学徒': { HP: 'd8', sp: 2 },
+    '猎人学徒': { HP: 'd6', sp: 2 },
+    '斥候学徒': { HP: 'd6', sp: 2 },
+    '法师学徒': { HP: 'd4', MP: 'd4', sp: 2 },
+    '德鲁伊学徒': { HP: 'd6', sp: 2 },
+    '神官学徒': { HP: 'd6', sp: 2, mpKey: 'wis' },
+    '魔剑士学徒': { HP: 'd6', MP: 'd4', sp: 2 },
+    '驭械术士学徒': { HP: 'd6', MP: 'd4', sp: 2 },
     '无职业': { HP: 'd6' },
     // ===== 大炎龙朝职业 =====
     '炎术士': { HP: 'd6', MP: 'd8', sp: 5 },
@@ -173,6 +185,7 @@
         if (!g[k]) return;
         if (!growth[k] || (_DICE_ORDER[g[k]] || 0) > (_DICE_ORDER[growth[k]] || 0)) {
           growth[k] = g[k];
+          if (k === 'MP') growth.mpKey = g.mpKey;
         }
       });
       growth.sp += safeParseInt(g.sp, 0);
@@ -434,14 +447,25 @@
     );
     if (!prev || !hasRealPrevLevels) {
       console.log(`[职业升级]${label} 无前值快照或前值无等级数据（首次初始化），跳过等级差成长`);
-      // 但仍需根据已有职业等级修正总等级和等阶
+      // 首次初始化时同步官方职业的 grantedLv 基准，防止后续状态栏手动分配把初始等级重复再补一次
       let total = 0;
-      for (const job in currJobs) total += safeParseInt(currJobs[job]?.等级, 0);
+      for (const job in currJobs) {
+        const fe = currJobs[job];
+        const lv = safeParseInt(fe?.等级, 0);
+        total += lv;
+        if (fe && typeof fe === 'object' && lv > 0 && lookupJobGrowth(job) && !_customTrees?.[job]?.['职业融合']) {
+          if (safeParseInt(fe.grantedLv, -1) < 0) fe.grantedLv = lv;
+        }
+      }
       total += safeParseInt(curr.基础状态.待分配职业等级, 0);
       if (total > 0) curr.基础状态.总等级 = total;
       updateActorRank(curr, beast);
       return;
     }
+
+    // 标记本回合是否已将资源恢复到变更前基线：同一回合升 2+ 职业时只复位一次，防止后一个职业把前一个职业刚加的成长洗掉
+    let resourcesResetToPrev = false;
+    const prevBase = prev?.基础状态 || {};
 
     for (const job in currJobs) {
       if (!currJobs[job] || typeof currJobs[job] !== 'object') continue;
@@ -451,10 +475,9 @@
       const prevEntry = findJobEntry(prevJobs, job);
 
       if (currLv > prevLv) {
-        // 【核心修复】先将资源恢复到升级前瞬间的旧值，抹掉 AI 可能已写入的任何修改
-        const prevBase = prev?.基础状态 || {};
-        if (prevEntry) {
-          // 已有职业升级：恢复该职业对应的资源到旧值
+        // 【核心修复】首次进入升级分支时将三维恢复到升级前瞬间的旧值，抹掉 AI 可能已写入的任何修改；
+        // 同回合第二个及后续升级职业不再重复复位，确保多职业同回合升级成长正常叠加
+        if (!resourcesResetToPrev) {
           if (curr.基础状态.HP && prevBase.HP) {
             curr.基础状态.HP.最大 = safeParseInt(prevBase.HP.最大, 0);
             curr.基础状态.HP.当前 = safeParseInt(prevBase.HP.当前, 0);
@@ -467,24 +490,9 @@
             curr.基础状态.SP.最大 = safeParseInt(prevBase.SP.最大, 0);
             curr.基础状态.SP.当前 = safeParseInt(prevBase.SP.当前, 0);
           }
-          currJobs[job].技能点 = safeParseInt(prevEntry.技能点, 0);
-        } else {
-          // 全新职业首次获得（如兼职新增职业）：不重置已有资源，
-          // 恢复到变更前快照（其中已含既有职业的全部资源），再叠加新职业成长
-          if (curr.基础状态.HP && prevBase.HP) {
-            curr.基础状态.HP.最大 = safeParseInt(prevBase.HP.最大, 0);
-            curr.基础状态.HP.当前 = safeParseInt(prevBase.HP.当前, 0);
-          }
-          if (curr.基础状态.MP && prevBase.MP) {
-            curr.基础状态.MP.最大 = safeParseInt(prevBase.MP.最大, 0);
-            curr.基础状态.MP.当前 = safeParseInt(prevBase.MP.当前, 0);
-          }
-          if (curr.基础状态.SP && prevBase.SP) {
-            curr.基础状态.SP.最大 = safeParseInt(prevBase.SP.最大, 0);
-            curr.基础状态.SP.当前 = safeParseInt(prevBase.SP.当前, 0);
-          }
-          currJobs[job].技能点 = 0;
+          resourcesResetToPrev = true;
         }
+        currJobs[job].技能点 = prevEntry ? safeParseInt(prevEntry.技能点, 0) : 0;
 
         // 从旧值基础上逐级应用成长（不会重复叠加）
         // 新建角色（prevLv===0）用满骰确保稳定初始化，正常升级用随机骰
@@ -497,13 +505,26 @@
           const totalAtLevel = finalTotal > baseTotal ? (baseTotal + appliedLevels) : baseTotal;
           applyJobLevel(curr, job, useMax, totalAtLevel, beast);
         }
+        // 记录普通/兽类职业已发放等级与技能点基准，防止后续手动分配重复补齐
+        if (lookupJobGrowth(job) || beast) {
+          currJobs[job].grantedLv = currLv;
+          const gDone = lookupJobGrowth(job);
+          const perLvDone = safeParseInt(gDone && gDone.sp, 0);
+          if (perLvDone > 0) {
+            const prevGrantedSp = safeParseInt(prevEntry?.grantedSp, -1);
+            currJobs[job].grantedSp = (prevGrantedSp >= 0 ? prevGrantedSp : prevLv * perLvDone) + diff * perLvDone;
+          }
+        }
       } else if (currLv === prevLv && prevEntry) {
-        // 等级未变：技能点只减不增
+        // 等级未变：技能点只减不增；同时为旧档官方职业自愈补写 grantedLv
         const currSp = safeParseInt(currJobs[job].技能点, 0);
         const prevSp = safeParseInt(prevEntry.技能点, 0);
         if (currSp > prevSp) {
           console.warn(`[职业升级]${label}[${job}] 技能点非法增加 ${prevSp}→${currSp}，已回滚`);
           currJobs[job].技能点 = prevSp;
+        }
+        if (currLv > 0 && (lookupJobGrowth(job) || beast) && !_customTrees?.[job]?.['职业融合'] && safeParseInt(currJobs[job].grantedLv, -1) < 0) {
+          currJobs[job].grantedLv = currLv;
         }
       }
     }
@@ -587,7 +608,7 @@
         const attr = curr.基础属性 || {};
         const dif = lv - grantedLv;
         if (base.HP && fg.HP) {
-          const hpMult = getRankHpMult(lv);
+          const hpMult = getRankHpMult(base.总等级 || lv);
           const add = Math.max(1, Math.round((rollDice(fg.HP, true) + getAbilityModifier(attr.体质)) * hpMult)) * dif;
           base.HP.最大 += add; base.HP.当前 = base.HP.最大;
         }
@@ -750,6 +771,12 @@
       // 属性增量已由状态栏「升级分配」在 replaceMvuData 时写入六维属性（17+3=20 只加一次），
       // 此处仅补齐三维(HP/MP/SP)与技能点，不再重复叠加属性增量（否则 17+3 会被加两次变成 23）
 
+      // 先按当前职业等级计算出角色总等级，用于等阶 HP 倍率（避免兼职 1 级拿普通 1.0× 倍率）
+      let calcTotalLv = 0;
+      for (const j0 in jobsInfo) calcTotalLv += safeParseInt(jobsInfo[j0]?.等级, 0);
+      calcTotalLv += safeParseInt(base.待分配职业等级, 0);
+      const actorTotalLv = Math.max(1, calcTotalLv || safeParseInt(base.总等级, 1));
+
       // 逐个职业补齐三维/技能点（jobs 为本次正增量，但我们按「当前等级 - 已发放等级」对齐，避免重复）
       for (const job in jobDeltas) {
         const d = safeParseInt(jobDeltas[job], 0);
@@ -765,24 +792,27 @@
 
         if (fusedMeta) {
           // 融合职业：追踪字段兼容旧数据
-          if (grantedLv < 0) grantedLv = safeParseInt(fusedMeta.grantedLv, 0);
-          if (grantedSp < 0) grantedSp = safeParseInt(fusedMeta.grantedSp, 0);
+          if (grantedLv < 0) grantedLv = safeParseInt(fusedMeta.grantedLv, -1);
+          if (grantedSp < 0) grantedSp = safeParseInt(fusedMeta.grantedSp, -1);
         }
         // 自创职业 = 表外 + 非融合 + 非兽类近似名（按玩家选择的成长风格成长）
         const isBeastLike = !!matchBeastJob(job) || ['巨龙', '古树', '魔兽', '契约兽'].indexOf(normalizeJobName(job)) !== -1;
         const isCustomJob = !fusedMeta && !lookupJobGrowth(job) && !isBeastLike;
 
+        let fg = null;
+        if (fusedMeta) fg = resolveFusedGrowth(job);
+        else if (isCustomJob) fg = resolveCustomJobGrowth(job, fe);
+        else fg = lookupJobGrowth(job) || {};
+
         // 1) HP/MP/SP 补齐（满骰、按缺失等级对齐，确保确定性与守恒）
-        if (grantedLv < 0) grantedLv = 0;
+        // 若旧档/普通职业从未写入过 grantedLv（默认 -1），其本次分配前已有的 (lv - d) 级成长已含在现有三维中，
+        // 必须从 Math.max(0, lv - d) 起补齐，绝不能归零重补全等级导致三维翻倍！
+        if (grantedLv < 0) grantedLv = Math.max(0, lv - d);
         if (grantedLv < lv) {
           const dif = lv - grantedLv;
-          let fg = null;
-          if (fusedMeta) fg = resolveFusedGrowth(job);
-          else if (isCustomJob) fg = resolveCustomJobGrowth(job, fe);
-          else fg = lookupJobGrowth(job) || {};
           const attrA = actor.基础属性 || {};
           if (base.HP && fg.HP) {
-            const hpMult = getRankHpMult(lv);
+            const hpMult = getRankHpMult(actorTotalLv);
             const add = Math.max(1, Math.round((rollDice(fg.HP, true) + getAbilityModifier(attrA.体质)) * hpMult)) * dif;
             base.HP.最大 += add; base.HP.当前 = base.HP.最大;
           }
@@ -791,7 +821,8 @@
             base.SP.最大 += add; base.SP.当前 = base.SP.最大;
           }
           if (base.MP && fg.MP) {
-            const add = Math.max(0, rollDice(fg.MP, true) + getAbilityModifier(attrA.智力)) * dif;
+            const mpMod = fg.mpKey === 'wis' ? getAbilityModifier(attrA.感知) : getAbilityModifier(attrA.智力);
+            const add = Math.max(0, rollDice(fg.MP, true) + mpMod) * dif;
             base.MP.最大 += add; base.MP.当前 = base.MP.最大;
           }
           grantedLv = lv;
@@ -801,12 +832,12 @@
         }
 
         // 2) 技能点补齐（普通职业按 等级×每级sp；融合/自创职业按各自推导）
-        if (grantedSp < 0) grantedSp = 0;
-        let perLv = 0;
-        if (fusedMeta) perLv = safeParseInt(resolveFusedGrowth(job).sp, 0);
-        else if (isCustomJob) perLv = safeParseInt(resolveCustomJobGrowth(job, fe).sp, 0);
-        else perLv = safeParseInt((lookupJobGrowth(job) || {}).sp, 0);
+        const perLv = safeParseInt(fg && fg.sp, 0);
         if (perLv > 0) {
+          if (grantedSp < 0) {
+            // 同理：旧档未追踪 grantedSp 时，此前 (lv - d) 级技能点视为已发放（可能已花费），仅补发本次新增等级
+            grantedSp = Math.max(0, lv - d) * perLv;
+          }
           const shouldHave = lv * perLv;
           if (grantedSp < shouldHave) {
             const gap = shouldHave - grantedSp;
@@ -843,43 +874,78 @@
       ensureActorShape(actor);
       const jobsInfo = actor.基础状态.职业信息 || (actor.基础状态.职业信息 = {});
 
-      // 记录源职业技能点（融合技能点=两源之和，脚本规则）
-      const spSum = (safeParseInt(jobsInfo[jobA]?.技能点, 0) || 0) + (safeParseInt(jobsInfo[jobB]?.技能点, 0) || 0);
+      // 记录源职业等级、成长与技能点，用于真正意义上的「补差对齐」三维守恒（绝不把融合等级全额再加一遍导致三维翻倍）
+      const entryA = jobsInfo[jobA];
+      const entryB = jobsInfo[jobB];
+      const lvA = safeParseInt(entryA?.等级, 0);
+      const lvB = safeParseInt(entryB?.等级, 0);
+      const resolveSrcGrowth = (jn, entry) => {
+        if (!jn) return {};
+        const direct = lookupJobGrowth(jn);
+        if (direct) return direct;
+        if (_customTrees?.[jn]?.['职业融合']) return resolveFusedGrowth(jn);
+        return resolveCustomJobGrowth(jn, entry);
+      };
+      const gA = resolveSrcGrowth(jobA, entryA);
+      const gB = resolveSrcGrowth(jobB, entryB);
+      const spSum = (safeParseInt(entryA?.技能点, 0) || 0) + (safeParseInt(entryB?.技能点, 0) || 0);
 
       // 移除源职业
       delete jobsInfo[jobA];
       delete jobsInfo[jobB];
 
-      // 加入融合职业（继承等级；技能点=两源之和，随后由三维守恒逻辑按 grantedSp 对齐补发）
+      // 加入融合职业
       const lv = Math.max(1, safeParseInt(combinedLevel, 1));
-      jobsInfo[fusedName] = { 等级: lv, 技能点: spSum, grantedLv: 0, grantedSp: 0 };
+      jobsInfo[fusedName] = { 等级: lv, 技能点: spSum, grantedLv: lv, grantedSp: 0 };
 
-      // 三维守恒：按融合成长满骰补齐 HP/MP/SP（源职业已有三维不清零，采用"补差对齐"不重复计骰）
-      // 参考 processActor 融合保底：grantedLv 从 0 补到 lv
+      // 先算融合后的角色总等级用于等阶 HP 倍率
+      let total = 0;
+      for (const j in jobsInfo) total += safeParseInt(jobsInfo[j]?.等级, 0);
+      total += safeParseInt(actor.基础状态.待分配职业等级, 0);
+      const hpMult = getRankHpMult(Math.max(1, total || lv));
+
       const fusedMeta = _customTrees?.[fusedName]?.['职业融合'];
       const fg = resolveFusedGrowth(fusedName);
       const attrA = actor.基础属性 || {};
       const base = actor.基础状态;
-      if (base.HP && fg.HP) { const hpMult = getRankHpMult(lv); base.HP.最大 += Math.max(1, Math.round((rollDice(fg.HP, true) + getAbilityModifier(attrA.体质)) * hpMult)) * lv; base.HP.当前 = base.HP.最大; }
-      if (base.SP && fg.SP) { base.SP.最大 += Math.max(0, rollDice(fg.SP, true) + getAbilityModifier(attrA.体质)) * lv; base.SP.当前 = base.SP.最大; }
-      if (base.MP && fg.MP) { base.MP.最大 += Math.max(0, rollDice(fg.MP, true) + getAbilityModifier(attrA.智力)) * lv; base.MP.当前 = base.MP.最大; }
+      const calcContrib = (g, jobLv) => {
+        if (!g || jobLv <= 0) return { HP: 0, SP: 0, MP: 0 };
+        const mpMod = g.mpKey === 'wis' ? getAbilityModifier(attrA.感知) : getAbilityModifier(attrA.智力);
+        return {
+          HP: g.HP ? Math.max(1, Math.round((rollDice(g.HP, true) + getAbilityModifier(attrA.体质)) * hpMult)) * jobLv : 0,
+          SP: g.SP ? Math.max(0, rollDice(g.SP, true) + getAbilityModifier(attrA.体质)) * jobLv : 0,
+          MP: g.MP ? Math.max(0, rollDice(g.MP, true) + mpMod) * jobLv : 0
+        };
+      };
+      const oldA = calcContrib(gA, lvA);
+      const oldB = calcContrib(gB, lvB);
+      const targetC = calcContrib(fg, lv);
+      const deltaHP = Math.max(0, targetC.HP - (oldA.HP + oldB.HP));
+      const deltaSP = Math.max(0, targetC.SP - (oldA.SP + oldB.SP));
+      const deltaMP = Math.max(0, targetC.MP - (oldA.MP + oldB.MP));
+      if (base.HP && deltaHP > 0) { base.HP.最大 += deltaHP; base.HP.当前 = Math.min(base.HP.最大, base.HP.当前 + deltaHP); }
+      if (base.SP && deltaSP > 0) { base.SP.最大 += deltaSP; base.SP.当前 = Math.min(base.SP.最大, base.SP.当前 + deltaSP); }
+      if (base.MP && deltaMP > 0) { base.MP.最大 += deltaMP; base.MP.当前 = Math.min(base.MP.最大, base.MP.当前 + deltaMP); }
+
+      // 技能点补差：保留源职业剩余未花费技能点，并只补发融合带来的新增额度，不退还已花费的旧技能点
       const perLv = safeParseInt(fg.sp, 0);
       const shouldHaveSp = lv * perLv;
-      if (shouldHaveSp > 0 && jobsInfo[fusedName].技能点 < shouldHaveSp) {
-        jobsInfo[fusedName].技能点 = shouldHaveSp;
+      const oldGrantedSp =
+        (safeParseInt(entryA?.grantedSp, -1) >= 0 ? safeParseInt(entryA.grantedSp, 0) : lvA * safeParseInt(gA.sp, 0)) +
+        (safeParseInt(entryB?.grantedSp, -1) >= 0 ? safeParseInt(entryB.grantedSp, 0) : lvB * safeParseInt(gB.sp, 0));
+      const bonusSp = Math.max(0, shouldHaveSp - oldGrantedSp);
+      if (bonusSp > 0) {
+        jobsInfo[fusedName].技能点 = safeParseInt(jobsInfo[fusedName].技能点, 0) + bonusSp;
       }
       jobsInfo[fusedName].grantedLv = lv;
       jobsInfo[fusedName].grantedSp = shouldHaveSp;
       if (fusedMeta) { fusedMeta.grantedLv = lv; fusedMeta.grantedSp = shouldHaveSp; }
 
       // 总等级/等阶校正
-      let total = 0;
-      for (const j in jobsInfo) total += safeParseInt(jobsInfo[j]?.等级, 0);
-      total += safeParseInt(base.待分配职业等级, 0);
       if (total > 0) base.总等级 = total;
       updateActorRank(actor);
 
-      console.log(`[升级脚本·执行融合] ${target} 融合完成：${jobA}+${jobB} → ${fusedName} Lv.${lv}，总等级 ${base.总等级}`);
+      console.log(`[升级脚本·执行融合] ${target} 融合完成：${jobA}(Lv.${lvA})+${jobB}(Lv.${lvB}) → ${fusedName} Lv.${lv}（补差 HP+${deltaHP} SP+${deltaSP} MP+${deltaMP} 技能点+${bonusSp}），总等级 ${base.总等级}`);
       return variables;
     }, { type: 'message', message_id: -1 });
   }
@@ -941,21 +1007,29 @@
   }
   var GATE_ATTRS = ['力量', '敏捷', '体质', '智力', '感知', '魅力'];
   // 返回该命令对目标的增量；非增量语义（insert/remove/move/非数值）返回 null
+  // 兼容 _.set(path, newVal) 2参 与 _.set(path, oldVal, newVal) 3参写法
   function gateOpDelta(cmd, current) {
     if (!cmd || !cmd.args || cmd.args.length < 2) return null;
-    var v = Number(cmd.args[1]);
-    if (!isFinite(v)) return null;
-    if (cmd.type === 'add' || cmd.type === 'delta' || cmd.type === 'inc') return v;
-    if (cmd.type === 'set' || cmd.type === 'replace') return v - current;
+    if (cmd.type === 'add' || cmd.type === 'delta' || cmd.type === 'inc') {
+      var dv = Number(cmd.args[1]);
+      return isFinite(dv) ? dv : null;
+    }
+    if (cmd.type === 'set' || cmd.type === 'replace') {
+      var rawTarget = cmd.args.length >= 3 ? cmd.args[2] : cmd.args[1];
+      var sv = Number(rawTarget);
+      return isFinite(sv) ? (sv - current) : null;
+    }
     return null;
   }
   function gateWarn(msg) {
     console.warn('[升级脚本·点数硬门槛]', msg);
     if (typeof toastr !== 'undefined' && toastr.warning) toastr.warning(msg, '点数硬门槛');
   }
-  function gateReadPools() {
+  function gateReadPools(variablesArg) {
     try {
-      var mvu = (typeof Mvu !== 'undefined' && Mvu.getMvuData) ? Mvu.getMvuData({ type: 'message', message_id: 'latest' }) : null;
+      var mvu = (variablesArg && typeof variablesArg === 'object' && !Array.isArray(variablesArg))
+        ? variablesArg
+        : ((typeof Mvu !== 'undefined' && Mvu.getMvuData) ? Mvu.getMvuData({ type: 'message', message_id: 'latest' }) : null);
       var sd = mvu ? (mvu.stat_data || mvu) : null;
       var hero = sd && sd.主角;
       return {
@@ -976,29 +1050,29 @@
     }
     return commands;
   }
-  function gatePointSpending(commands) {
+  // MVU COMMAND_PARSED 实际签名是 (variables, commands, message_content)，兼容单参直接传 commands 数组
+  function gatePointSpending(arg1, arg2) {
+    var variablesArg = Array.isArray(arg1) ? null : arg1;
+    var commands = Array.isArray(arg1) ? arg1 : (Array.isArray(arg2) ? arg2 : null);
     if (!commands || !commands.length) return;
-    var pools = gateReadPools();
+    var pools = gateReadPools(variablesArg);
     // ── 1. 属性提升闸门 ──
-    var attrCmdIdx = [];
-    for (var i = 0; i < commands.length; i++) {
-      var segs = gateSegsOf(commands[i]);
-      if (segs.length === 3 && segs[0] === '主角' && segs[1] === '基础属性' && GATE_ATTRS.indexOf(segs[2]) >= 0) attrCmdIdx.push(i);
-    }
     commands = gateStripPoolWrites(commands, function (s) { return s.length === 3 && s[0] === '主角' && s[1] === '基础属性' && s[2] === '未分配点数'; }, '未分配点数');
-    // 剥离后重建属性命令索引
-    attrCmdIdx = [];
+    var attrCmdIdx = [];
     for (var i2 = 0; i2 < commands.length; i2++) {
       var s2 = gateSegsOf(commands[i2]);
       if (s2.length === 3 && s2[0] === '主角' && s2[1] === '基础属性' && GATE_ATTRS.indexOf(s2[2]) >= 0) attrCmdIdx.push(i2);
     }
     if (attrCmdIdx.length) {
       var total = 0, bad = false;
+      var simAttrs = {};
       for (var k = 0; k < attrCmdIdx.length; k++) {
         var cmd = commands[attrCmdIdx[k]];
         var attr = gateSegsOf(cmd)[2];
-        var d = gateOpDelta(cmd, safeParseInt(pools.attrs[attr], 0));
+        var curAttr = (attr in simAttrs) ? simAttrs[attr] : safeParseInt(pools.attrs[attr], 0);
+        var d = gateOpDelta(cmd, curAttr);
         if (d === null || d < 0) { bad = true; break; }
+        simAttrs[attr] = curAttr + d;
         total += d;
       }
       if (bad) {
@@ -1014,13 +1088,8 @@
       }
     }
     // ── 2. 职业等级提升闸门 ──
-    var jobCmdIdx = [];
-    for (var j = 0; j < commands.length; j++) {
-      var jsegs = gateSegsOf(commands[j]);
-      if (jsegs.length === 5 && jsegs[0] === '主角' && jsegs[1] === '基础状态' && jsegs[2] === '职业信息' && jsegs[4] === '等级') jobCmdIdx.push(j);
-    }
     gateStripPoolWrites(commands, function (s) { return s.length === 3 && s[0] === '主角' && s[1] === '基础状态' && s[2] === '待分配职业等级'; }, '待分配职业等级');
-    jobCmdIdx = [];
+    var jobCmdIdx = [];
     for (var j2 = 0; j2 < commands.length; j2++) {
       var js2 = gateSegsOf(commands[j2]);
       if (js2.length === 5 && js2[0] === '主角' && js2[1] === '基础状态' && js2[2] === '职业信息' && js2[4] === '等级') jobCmdIdx.push(j2);
@@ -1028,11 +1097,14 @@
     if (jobCmdIdx.length) {
       var jobs = pools.jobs;
       var jTotal = 0, jBad = false;
+      var simJobs = {};
       for (var m = 0; m < jobCmdIdx.length; m++) {
         var jcmd = commands[jobCmdIdx[m]];
         var job = gateSegsOf(jcmd)[3];
-        var jd = gateOpDelta(jcmd, safeParseInt(jobs[job] && jobs[job].等级, 0));
+        var curJobLv = (job in simJobs) ? simJobs[job] : safeParseInt(jobs[job] && jobs[job].等级, 0);
+        var jd = gateOpDelta(jcmd, curJobLv);
         if (jd === null || jd < 0) { jBad = true; break; }
+        simJobs[job] = curJobLv + jd;
         jTotal += jd;
       }
       if (jBad) {

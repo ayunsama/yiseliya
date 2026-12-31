@@ -133,27 +133,39 @@ export function buildFriendlySnapshot(stat: any): Record<string, any> {
   const pickActor = (name: string, actor: any): any => {
     if (!actor || typeof actor !== 'object') return null;
     const base = _.get(actor, '基础状态', {});
-    const ab = _.get(actor, '资产与能力', {});
-    const skillNames = [
-      ...Object.keys(_.get(ab, '角色技能', {}) || {}),
-      ...Object.keys(_.get(ab, '魔法栏', {}) || {}),
-      ...Object.keys(_.get(ab, '神术栏', {}) || {}),
-    ];
+    // 主角技能/装备位于 资产与能力，同伴直接平铺在 同伴[名].技能 / 同伴[名].奥义 / 同伴[名].装备栏
+    const ab = _.get(actor, '资产与能力', null) || actor;
+    const roleSkills = _.get(ab, '角色技能', {}) || {};
+    const flatSkills = _.get(actor, '技能', {}) || {};
+    const magicSkills = _.get(ab, '魔法栏', {}) || {};
+    const divineSkills = _.get(ab, '神术栏', {}) || {};
+    const ultimateSkills = _.get(actor, '奥义', {}) || {};
+    const skillNames = Array.from(new Set([
+      ...Object.keys(roleSkills),
+      ...Object.keys(flatSkills),
+      ...Object.keys(magicSkills),
+      ...Object.keys(divineSkills),
+      ...Object.keys(ultimateSkills),
+    ]));
     // 技能详情（战斗规则"力量清单"引用：类型/等级/MP消耗/描述）
     const skillDetail: Record<string, any> = {};
-    [...Object.entries(_.get(ab, '角色技能', {}) || {}),
-      ...Object.entries(_.get(ab, '魔法栏', {}) || {}),
-      ...Object.entries(_.get(ab, '神术栏', {}) || {})].forEach(([sn, sd]: any) => {
-      const isMagic = !!(_.get(ab, '魔法栏', {}) && _.get(ab, ['魔法栏', sn]));
-      const isDivine = !!(_.get(ab, '神术栏', {}) && _.get(ab, ['神术栏', sn]));
-      skillDetail[sn] = {
-        类型: isMagic ? '魔法' : (isDivine ? '神术' : '技能'),
-        描述: String((sd && sd.描述) || ''),
-        等级: Number((sd && sd.等级)) || 1,
-        MP消耗: Number((sd && sd.消耗MP)) || 0,
-      };
-    });
-    const equipSlot = _.get(ab, '装备栏', {});
+    const addDetail = (src: Record<string, any>, typeLabel: string) => {
+      Object.entries(src).forEach(([sn, sd]: any) => {
+        if (skillDetail[sn]) return;
+        skillDetail[sn] = {
+          类型: typeLabel,
+          描述: String((sd && sd.描述) || ''),
+          等级: Number((sd && sd.等级)) || 1,
+          MP消耗: Number((sd && (sd.消耗MP ?? sd.MP消耗))) || 0,
+        };
+      });
+    };
+    addDetail(roleSkills, '技能');
+    addDetail(flatSkills, '技能');
+    addDetail(magicSkills, '魔法');
+    addDetail(divineSkills, '神术');
+    addDetail(ultimateSkills, '奥义');
+    const equipSlot = _.get(ab, '装备栏', null) || _.get(actor, '装备栏', {}) || {};
     const equipNames = Object.keys(equipSlot)
       .map(k => String(_.get(equipSlot, [k, '物品名'], '') || ''))
       .filter(Boolean);

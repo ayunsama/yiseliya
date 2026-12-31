@@ -380,9 +380,10 @@ export function parseBattleStart(text: string): any {
         /^([^\s（(【]+)\s*(?:（([^）]*)）)?\s*HP\s*(\d+)\s*\/\s*(\d+)(?:\s*MP\s*(\d+)\s*\/\s*(\d+))?(?:\s*SP\s*(\d+)\s*\/\s*(\d+))?(?:\s*防御\s*(\d+))?/i
       );
       if (!mm) {
-        // 括号内数值写法：狼A（HP 30/30 防御12）
+        // 括号内数值写法：狼A（HP 30/30 防御12）或 狼A(HP 30/30 防御12)
+        // 空捕获组 () 对齐分支 1 的 9 组索引（mm[3]/mm[4]=HP, mm[5]/mm[6]=MP, mm[7]/mm[8]=SP, mm[9]=def）
         mm = seg.match(
-          /^([^\s（(【]+)\s*（\s*(?:HP\s*)?(\d+)\s*\/\s*(\d+)(?:\s*MP\s*(\d+)\s*\/\s*(\d+))?(?:\s*SP\s*(\d+)\s*\/\s*(\d+))?(?:\s*防御\s*(\d+))?\s*）/i
+          /^([^\s（(【]+)\s*[（(]()\s*(?:HP\s*)?(\d+)\s*\/\s*(\d+)(?:\s*MP\s*(\d+)\s*\/\s*(\d+))?(?:\s*SP\s*(\d+)\s*\/\s*(\d+))?(?:\s*防御\s*(\d+))?\s*[）)]/i
         );
       }
       if (mm) {
@@ -430,12 +431,29 @@ export function extractStateChanges(text: string, stat: any, enemyNames: string[
   if (!stat) return { applied };
   // 归一化分行格式（键行 + 值行 → 键: 值）
   const normalized = normalizeKeyValue(text);
+  const resolveHeroPersona = (): string => {
+    const raw = String(_.get(stat, '主角.基础信息.姓名', '') || '').trim();
+    if (raw && raw !== '{{user}}') return raw;
+    try {
+      if (typeof getCurrentPersonaName === 'function') {
+        const pn = String(getCurrentPersonaName() || '').trim();
+        if (pn && pn !== '{{user}}') return pn;
+      }
+    } catch { /* ignore */ }
+    try {
+      const ctx = typeof SillyTavern !== 'undefined' && typeof SillyTavern.getContext === 'function' ? SillyTavern.getContext() : null;
+      if (ctx?.name1) return String(ctx.name1).trim();
+    } catch { /* ignore */ }
+    return '';
+  };
+  const heroPersona = resolveHeroPersona();
   const findActor = (name: string): any => {
     const n = String(name || '').trim();
     if (!n) return null;
     if (stat.同伴 && stat.同伴[n]) return stat.同伴[n];
     if (stat.契约兽 && stat.契约兽[n]) return stat.契约兽[n];
-    if (n === '主角' || n === '玩家' || n === '[USER]' || n === '你') return stat.主角;
+    if (n === '主角' || n === '玩家' || n === '[USER]' || n === '{{user}}' || n === '你') return stat.主角;
+    if (heroPersona && n === heroPersona) return stat.主角;
     // 兜底：非敌人名的目标视为主角（AI 常用角色名，如「亚伦」）
     if (stat.主角 && enemyNames.length > 0 && !enemyNames.includes(n)) return stat.主角;
     return null;
