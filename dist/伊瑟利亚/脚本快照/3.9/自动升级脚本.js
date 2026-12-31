@@ -139,17 +139,17 @@
     '邪术师': { HP: 'd6', MP: 'd8', sp: 3 },
     '魔兽使': { HP: 'd8', SP: 'd6', MP: 'd4', sp: 4, mpKey: 'wis' },
     '驭械术士': { HP: 'd8', MP: 'd6', sp: 4 },
-    // ===== 见习/学徒职业（与开局创建器一致） =====
+    // ===== 见习/学徒职业（与开局创建器及状态栏技能消耗一致） =====
     '学徒': { HP: 'd6', sp: 2 },
-    '战士学徒': { HP: 'd8', sp: 2 },
-    '骑士学徒': { HP: 'd8', sp: 2 },
-    '猎人学徒': { HP: 'd6', sp: 2 },
-    '斥候学徒': { HP: 'd6', sp: 2 },
+    '战士学徒': { HP: 'd8', SP: 'd4', sp: 2 },
+    '骑士学徒': { HP: 'd8', SP: 'd4', sp: 2 },
+    '猎人学徒': { HP: 'd6', SP: 'd4', sp: 2 },
+    '斥候学徒': { HP: 'd6', SP: 'd4', sp: 2 },
     '法师学徒': { HP: 'd4', MP: 'd4', sp: 2 },
-    '德鲁伊学徒': { HP: 'd6', sp: 2 },
-    '神官学徒': { HP: 'd6', sp: 2, mpKey: 'wis' },
-    '魔剑士学徒': { HP: 'd6', MP: 'd4', sp: 2 },
-    '驭械术士学徒': { HP: 'd6', MP: 'd4', sp: 2 },
+    '德鲁伊学徒': { HP: 'd6', MP: 'd4', sp: 2 },
+    '神官学徒': { HP: 'd6', MP: 'd4', sp: 2, mpKey: 'wis' },
+    '魔剑士学徒': { HP: 'd6', SP: 'd4', MP: 'd4', sp: 2 },
+    '驭械术士学徒': { HP: 'd6', SP: 'd4', MP: 'd4', sp: 2 },
     '无职业': { HP: 'd6' },
     // ===== 大炎龙朝职业 =====
     '炎术士': { HP: 'd6', MP: 'd8', sp: 5 },
@@ -171,7 +171,24 @@
   // 这里按「源职业成长取优」自动推导：HP/MP/SP 骰面取各资源中最大的，技能点取两源之和（融合技能树更丰富）。
   // fusedFrom 缺失或源职业也未知时返回保守兜底成长，绝不让升级中断。
   const _DICE_ORDER = { d4: 1, d6: 2, d8: 3, d10: 4, d12: 5 };
-  function resolveFusedGrowth(jobName) {
+  function resolveAnyJobGrowth(jobName, entry, visited) {
+    if (!jobName) return null;
+    const direct = lookupJobGrowth(jobName);
+    if (direct) return direct;
+    const seen = visited || new Set();
+    if (seen.has(jobName)) return null;
+    if (_customTrees?.[jobName]?.['职业融合']) {
+      return resolveFusedGrowth(jobName, seen);
+    }
+    if (_customTrees?.[jobName]?.['定制技能树'] || (entry && entry.风格)) {
+      return resolveCustomJobGrowth(jobName, entry);
+    }
+    return null;
+  }
+  function resolveFusedGrowth(jobName, visited) {
+    const seen = new Set(visited || []);
+    if (seen.has(jobName)) return { HP: 'd8', SP: 'd6', sp: 4 };
+    seen.add(jobName);
     const fused = _customTrees?.[jobName]?.['职业融合'];
     if (!fused || !Array.isArray(fused.fusedFrom) || !fused.fusedFrom.length) {
       // 兜底：找不到源职业信息时的保守成长
@@ -179,7 +196,7 @@
     }
     const growth = { sp: 0 };
     fused.fusedFrom.forEach(jn => {
-      const g = lookupJobGrowth(jn);
+      const g = resolveAnyJobGrowth(jn, null, seen);
       if (!g) return;
       ['HP', 'MP', 'SP'].forEach(k => {
         if (!g[k]) return;
@@ -190,7 +207,7 @@
       });
       growth.sp += safeParseInt(g.sp, 0);
     });
-    // 源职业全部未知（如嵌套融合/手造自定义职业）时落到保守兜底
+    // 源职业全部未知（如手造自定义职业无风格配置）时落到保守兜底
     if (!growth.HP && !growth.MP && !growth.SP && growth.sp <= 0) {
       return { HP: 'd8', SP: 'd6', sp: 4 };
     }
@@ -453,8 +470,13 @@
         const fe = currJobs[job];
         const lv = safeParseInt(fe?.等级, 0);
         total += lv;
-        if (fe && typeof fe === 'object' && lv > 0 && lookupJobGrowth(job) && !_customTrees?.[job]?.['职业融合']) {
+        const gInit = lookupJobGrowth(job);
+        if (fe && typeof fe === 'object' && lv > 0 && gInit && !_customTrees?.[job]?.['职业融合']) {
           if (safeParseInt(fe.grantedLv, -1) < 0) fe.grantedLv = lv;
+          const perLvInit = safeParseInt(gInit.sp, 0);
+          if (perLvInit > 0 && safeParseInt(fe.grantedSp, -1) < 0 && safeParseInt(fe.技能点, 0) > 0) {
+            fe.grantedSp = lv * perLvInit;
+          }
         }
       }
       total += safeParseInt(curr.基础状态.待分配职业等级, 0);
@@ -550,7 +572,13 @@
       const shouldHave = lv * perLv;
       let grantedSp = safeParseInt(fe.grantedSp, -1);
       if (grantedSp < 0) {
-        grantedSp = safeParseInt(fe.技能点, 0) > 0 ? shouldHave : 0;
+        if (safeParseInt(fe.技能点, 0) > 0) {
+          grantedSp = shouldHave;
+          // 持久化已发放水位，防止玩家花光技能点归零后下一回合被误判为「从未发放」而全额返还
+          fe.grantedSp = shouldHave;
+        } else {
+          grantedSp = 0;
+        }
       }
       if (grantedSp < shouldHave) {
         const gap = shouldHave - grantedSp;
@@ -759,7 +787,7 @@
   function 补齐三维(target, jobs, attr) {
     const jobDeltas = jobs || {};
     const attrDeltas = attr || {};
-    updateVariablesWith(variables => {
+    return updateVariablesWith(variables => {
       const statData = variables?.stat_data;
       if (!statData) { console.warn('[升级脚本] 补齐三维：stat_data 不可用'); return variables; }
       _customTrees = statData?.$customSkillTrees || {};
@@ -866,7 +894,7 @@
   // 状态栏已在 $customSkillTrees 写好融合技能树与 fusedFrom，这里完成职业信息合并 + 三维补齐
   // 参数：{ target, jobA, jobB, fusedName, combinedLevel }
   function 执行融合({ target, jobA, jobB, fusedName, combinedLevel }) {
-    updateVariablesWith(variables => {
+    return updateVariablesWith(variables => {
       const statData = variables?.stat_data;
       if (!statData) { console.warn('[升级脚本] 执行融合：stat_data 不可用'); return variables; }
       _customTrees = statData?.$customSkillTrees || {};
@@ -879,15 +907,8 @@
       const entryB = jobsInfo[jobB];
       const lvA = safeParseInt(entryA?.等级, 0);
       const lvB = safeParseInt(entryB?.等级, 0);
-      const resolveSrcGrowth = (jn, entry) => {
-        if (!jn) return {};
-        const direct = lookupJobGrowth(jn);
-        if (direct) return direct;
-        if (_customTrees?.[jn]?.['职业融合']) return resolveFusedGrowth(jn);
-        return resolveCustomJobGrowth(jn, entry);
-      };
-      const gA = resolveSrcGrowth(jobA, entryA);
-      const gB = resolveSrcGrowth(jobB, entryB);
+      const gA = resolveAnyJobGrowth(jobA, entryA) || resolveCustomJobGrowth(jobA, entryA);
+      const gB = resolveAnyJobGrowth(jobB, entryB) || resolveCustomJobGrowth(jobB, entryB);
       const spSum = (safeParseInt(entryA?.技能点, 0) || 0) + (safeParseInt(entryB?.技能点, 0) || 0);
 
       // 移除源职业
@@ -1367,10 +1388,17 @@
         return variables;
       }, { type: 'message', message_id: -1 });
     });
-    // 供状态栏「升级分配」直接改等级后手动触发成长补发（该路径不经过 VARIABLE_UPDATE_ENDED）。
-    // 状态栏与脚本是不同 iframe，不能直接调 window，改用酒馆助手事件总线通信。
+    // 供状态栏「升级分配」/「家族成年入队」直接改等级后手动触发成长补发（该路径不经过 VARIABLE_UPDATE_ENDED）。
+    // 兼容无参调用（如 status_bar_39.html 成年入队触发）：无参时拉取最新楼层快照走 updateVariablesWith。
     eventOn('职业升级_手动处理', (rawVariables, rawVariablesBefore) => {
-      handleJobUpgrade(rawVariables, rawVariablesBefore);
+      if (rawVariables && rawVariables.stat_data) {
+        handleJobUpgrade(rawVariables, rawVariablesBefore);
+      } else if (typeof updateVariablesWith === 'function') {
+        return updateVariablesWith(variables => {
+          if (variables && variables.stat_data) handleJobUpgrade(variables, variables);
+          return variables;
+        }, { type: 'message', message_id: -1 });
+      }
     });
     registerManualButton();
     console.log('[职业升级脚本] 已加载（自动等阶计算 · 经验全自动 三次加速递增 · 防双重升级复位 · 转职/兼职支持）');

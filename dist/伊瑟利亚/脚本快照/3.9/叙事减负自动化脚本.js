@@ -137,7 +137,11 @@
     if (!n) return true;
     if (n === '主角' || n === '玩家' || n === '{{user}}') return true;
     const heroRaw = String((sd && sd.主角 && sd.主角.基础信息 && (sd.主角.基础信息.姓名 || sd.主角.基础信息.名称)) || '').trim();
-    if (heroRaw && heroRaw !== '{{user}}' && actorNameMatches(heroRaw, n)) return true;
+    const isHeroPlaceholder = !heroRaw || heroRaw === '{{user}}' || heroRaw === '主角' || heroRaw === '玩家';
+    if (!isHeroPlaceholder) {
+      return actorNameMatches(heroRaw, n);
+    }
+    // 仅当主角姓名为空或占位符（如 {{user}}）时回落酒馆人设名，避免显式起名后人设名误劫持同名同伴/敌人
     const personas = getHostPersonaNames();
     for (const p of personas) {
       if (actorNameMatches(p, n)) return true;
@@ -1253,10 +1257,7 @@
       }
       candidates.push({ source: 'message', messageId: 'latest', read: () => root.getVariables({ type: 'message', message_id: 'latest' }) });
     }
-    // 3. 兜底 getAllVariables / chat 变量
-    if (typeof root.getAllVariables === 'function') {
-      candidates.push({ source: 'all', messageId: null, read: () => root.getAllVariables() });
-    }
+    // 3. 兜底 chat 变量（确保每个读源都有明确的写回目标，避免 getAllVariables 聚合对象无法落盘）
     if (typeof root.getVariables === 'function') {
       candidates.push({ source: 'chat', messageId: null, read: () => root.getVariables({ type: 'chat' }) });
     }
@@ -1295,9 +1296,10 @@
 
         let sd = statDataOverride;
         let varMeta = { sd: null, container: null, source: null, messageId: null };
+        let walkedBack = false;
         if (!sd) {
           varMeta = readLatestStatData(last.message_id);
-          const walkedBack = typeof varMeta.messageId === 'number' && Number.isFinite(Number(last.message_id)) && varMeta.messageId !== Number(last.message_id);
+          walkedBack = typeof varMeta.messageId === 'number' && Number.isFinite(Number(last.message_id)) && varMeta.messageId !== Number(last.message_id);
           sd = (walkedBack && varMeta.sd) ? JSON.parse(JSON.stringify(varMeta.sd)) : varMeta.sd;
         }
 
@@ -1312,7 +1314,9 @@
         if (res.text !== last.message && typeof root.setChatMessages === 'function') {
           await root.setChatMessages([{ message_id: last.message_id, message: res.text }], { refresh: 'affected' });
           if (res.changed && activePool && pendingPool === pool) pendingPool = null;
-          if (res.changed && shouldSyncVars && sd && varMeta.container) {
+          // 若本楼包含 <UpdateVariable> 且通道 2 抢跑回溯到了 N-1 层，则跳过写盘避免与随后的 MVU 通道 1 竞态
+          const skipRaceWrite = walkedBack && /<UpdateVariable>/i.test(last.message);
+          if (res.changed && shouldSyncVars && !skipRaceWrite && sd && varMeta.container) {
             try {
               const targetMsgId = (typeof varMeta.messageId === 'number' && Number.isFinite(Number(last.message_id)) && varMeta.messageId !== Number(last.message_id))
                 ? Number(last.message_id)

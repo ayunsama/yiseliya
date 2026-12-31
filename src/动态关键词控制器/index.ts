@@ -39,16 +39,26 @@ const WORLD_BOOK_NAME: string | null = null;
 const COUNTRIES: {
   name: string;
   aliases: string[];
+  /** 仅在前两轮精确国名与专有别名均未命中时使用的泛称兜底别名 */
+  fallbackAliases?: string[];
   /** 世界书条目名称的硬编码列表，脚本会检查条目名称是否「以此数组中任一值开头」 */
   entryNames: string[];
 }[] = [
   {
     name: '阿尔比恩王国',
-    aliases: ['阿尔比恩', '王都', '坎特伯里', '格洛斯特', '圣都', '林登', '哈沃德', '东境', '西境', '南境', '北境'],
+    aliases: ['阿尔比恩', '坎特伯里', '格洛斯特', '林登', '哈沃德', '兰开斯特堡', '白崖', '艾文顿'],
+    fallbackAliases: ['王都', '圣都', '东境', '西境', '南境', '北境'],
     entryNames: [
       '势力/阿尔比恩王国/历史脉络',
       '势力/阿尔比恩王国/秘库',
       '地点/阿尔比恩王国',
+    ],
+  },
+  {
+    name: '阿尔卡纳',
+    aliases: ['时钟塔', '秘迹港'],
+    entryNames: [
+      '地点/阿尔卡纳',
     ],
   },
   {
@@ -61,7 +71,7 @@ const COUNTRIES: {
   },
   {
     name: '乌尔坎',
-    aliases: ['新大陆', '新梅萨利亚', '帝国堡', '蓝光谷', '希索拉坎', '泥心城', '蜥蜴种帝国'],
+    aliases: ['新大陆', '新梅萨利亚', '帝国堡', '蓝光谷', '希索拉坎', '泥心城', '赤岩城', '库库尔坎', '克洛索坎', '沉木城', '蜥蜴种帝国'],
     entryNames: [
       '地点/乌尔坎',
       '势力/乌尔坎',
@@ -70,7 +80,7 @@ const COUNTRIES: {
   },
   {
     name: '卡兰蒂亚合众城邦',
-    aliases: ['卡兰蒂亚', '合众城邦'],
+    aliases: ['卡兰蒂亚', '合众城邦', '梅萨利亚', '费里亚', '诺瓦港', '翡翠港'],
     entryNames: [
       '势力/卡兰蒂亚合众城邦/历史脉络',
       '地点/卡兰蒂亚合众城邦',
@@ -78,7 +88,7 @@ const COUNTRIES: {
   },
   {
     name: '奥尔德南帝国',
-    aliases: ['奥尔德南', '帝国'],
+    aliases: ['奥尔德南', '艾森格拉德', '瓦尔海姆', '格伦茨堡', '克洛恩港', '铁冠宫', '帝国'],
     entryNames: [
       '势力/奥尔德南帝国/历史脉络',
       '地点/奥尔德南帝国',
@@ -86,7 +96,7 @@ const COUNTRIES: {
   },
   {
     name: '乌尔加特汗国',
-    aliases: ['乌尔加特', '汗国'],
+    aliases: ['乌尔加特', '汗国', '牙帐', '风牙镇', '铁角城', '狼牙关'],
     entryNames: [
       '势力/乌尔加特/历史脉络',
       '势力/乌尔加特汗国/历史脉络',
@@ -95,7 +105,7 @@ const COUNTRIES: {
   },
   {
     name: '艾瑟尔邦联',
-    aliases: ['艾瑟尔', '邦联'],
+    aliases: ['艾瑟尔', '邦联', '瑟拉艾洛', '采晶岛', '风港'],
     entryNames: [
       '势力/艾瑟尔邦联/历史脉络',
       '地点/艾瑟尔邦联',
@@ -104,7 +114,7 @@ const COUNTRIES: {
   },
   {
     name: '希尔凡蒂尔',
-    aliases: ['希尔凡', '精灵'],
+    aliases: ['希尔凡', '精灵', '艾尔希安', '星辉王廷', '渊蚀根冠'],
     entryNames: [
       '势力/希尔凡蒂尔/历史脉络',
       '地点/希尔凡蒂尔',
@@ -112,7 +122,7 @@ const COUNTRIES: {
   },
   {
     name: '多尔海姆',
-    aliases: ['多尔'],
+    aliases: ['多尔', '铁心城', '大锻炉', '霜脊关', '铁门镇'],
     entryNames: [
       '势力/多尔海姆/历史脉络',
       '地点/多尔海姆',
@@ -120,7 +130,7 @@ const COUNTRIES: {
   },
   {
     name: '涅瑞廷',
-    aliases: ['涅瑞', '海妖'],
+    aliases: ['涅瑞', '海妖', '潮汐岛', '莫尔纳斯', '珊瑚市', '涅柔斯之眼'],
     entryNames: [
       '势力/涅瑞廷/历史脉络',
       '地点/涅瑞廷',
@@ -128,7 +138,7 @@ const COUNTRIES: {
   },
   {
     name: '尼弗海姆',
-    aliases: ['尼弗', '极北'],
+    aliases: ['尼弗', '极北', '霜牙城', '祖灵冰原', '寒铁镇'],
     entryNames: [
       '势力/尼弗海姆/历史脉络',
       '地点/尼弗海姆',
@@ -149,12 +159,26 @@ const INJECT_ROLE: 'system' | 'user' | 'assistant' = 'system';
 // 核心逻辑
 // ═══════════════════════════════════════════════
 
-/** 模糊匹配：检查位置文本中是否包含任一国家名或别名，返回匹配的国家配置 */
+/** 预排序专有别名表（按长度降序，确保「帝国堡」「蜥蜴种帝国」优先于「帝国」） */
+const SORTED_SPECIFIC_ALIASES = COUNTRIES.flatMap(country =>
+  country.aliases.map(alias => ({ alias, country })),
+).sort((a, b) => b.alias.length - a.alias.length);
+
+/** 三级优先级匹配：1) 精确国名全称 → 2) 专有别名（长度降序）→ 3) 泛称兜底别名（如 东境/北境/王都） */
 function matchCountry(locationText: string): (typeof COUNTRIES)[number] | null {
   if (!locationText) return null;
+  // Pass 1: 精确国名全称（避免首国别名劫持后续国家全名）
   for (const country of COUNTRIES) {
     if (locationText.includes(country.name)) return country;
-    for (const alias of country.aliases) {
+  }
+  // Pass 2: 专有别名按长度降序匹配
+  for (const item of SORTED_SPECIFIC_ALIASES) {
+    if (locationText.includes(item.alias)) return item.country;
+  }
+  // Pass 3: 泛称兜底别名
+  for (const country of COUNTRIES) {
+    if (!country.fallbackAliases) continue;
+    for (const alias of country.fallbackAliases) {
       if (locationText.includes(alias)) return country;
     }
   }
