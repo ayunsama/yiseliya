@@ -67,7 +67,7 @@
       id: 'people',
       label: '人物志',
       icon: '👤',
-      match: (n) => /^角色\//.test(n) || /(?:\/|（)(?:勇者|魔女|贤者|神龙)候选/.test(n) || /^魔王·奥姆尼斯$/.test(n),
+      match: (n) => /^角色\//.test(n) || /^【同人角色】/.test(n) || /(?:\/|（)(?:勇者|魔女|贤者|神龙)候选/.test(n) || /^魔王·奥姆尼斯$/.test(n),
     },
   ];
 
@@ -137,6 +137,9 @@
   }
 
   function formatCodexTitle(name) {
+    if (/^【同人角色】/.test(name)) {
+      return name.replace(/^【同人角色】/, '') + ' · 异界客串';
+    }
     if (KNOWN_PREFIX_RE.test(name)) {
       return name.replace(KNOWN_PREFIX_RE, '').replace(/\//g, ' · ');
     }

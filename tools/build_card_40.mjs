@@ -238,6 +238,7 @@ async function main() {
     path.join(__dirname, 'v4_transforms', 'phase4_map_statusbar.mjs'),
     path.join(__dirname, 'v4_transforms', 'phase5_core_migration.mjs'),
     path.join(__dirname, 'v4_transforms', 'phase6_opening_codex_audio.mjs'),
+    path.join(__dirname, 'v4_transforms', 'phase7_crossover_pack.mjs'),
   ];
   for (const modPath of transformModules) {
     if (fs.existsSync(modPath)) {

@@ -897,6 +897,42 @@ function loadCoreInSandbox(extraGlobals = {}) {
     assert.ok(!core.dock.list().includes('test-btn'));
   });
 
+  await test('Phase 7: 11 Crossover Cameos (+9 new default-OFF, DLC controller switches & Codex EJS rendering)', () => {
+    const card40 = JSON.parse(fs.readFileSync(CARD_40_PATH, 'utf8'));
+    const dlcMod = require(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-dlc-chapter-ctrl.js'));
+    const codexMod = require(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-codex-audio.js'));
+
+    const crossDefs = dlcMod.DLC_DEFS.filter((d) => d.category === 'crossover');
+    assert.strictEqual(crossDefs.length, 11, 'Expected 11 crossover cameo definitions');
+
+    const wb = JSON.parse(JSON.stringify(card40.data.character_book.entries));
+    const st = dlcMod.inspectEntriesState(wb);
+    const newNineIds = [
+      'crossover_frieren', 'crossover_holo', 'crossover_laios', 'crossover_goblinslayer',
+      'crossover_geralt', 'crossover_tanya', 'crossover_guts', 'crossover_kazuma', 'crossover_elaina',
+    ];
+    for (const id of newNineIds) {
+      assert.strictEqual(st.dlcStates[id].totalEntries, 1, 'Missing worldbook entry for ' + id);
+      assert.strictEqual(st.dlcStates[id].active, false, 'New crossover should default to OFF: ' + id);
+    }
+
+    // Toggle Frieren & Geralt ON -> Codex people immediately shows them with clean EJS rendering
+    dlcMod.applyDlcToggleToEntries(wb, 'crossover_frieren', true);
+    dlcMod.applyDlcToggleToEntries(wb, 'crossover_geralt', true);
+    const bucketsDefault = codexMod.classifyWorldbookEntries(wb, { hideDisabledDlc: true, statData: { 同伴: {} } });
+    assert.ok(bucketsDefault.people.some((p) => p.fullName === '【同人角色】芙莉莲' && p.body.includes('佐尔特拉克')));
+    assert.ok(bucketsDefault.people.some((p) => p.fullName === '【同人角色】杰洛特' && p.body.includes('狼学派猎魔人')));
+    assert.ok(!bucketsDefault.people.some((p) => p.fullName === '【同人角色】格斯'), 'Disabled crossover must stay hidden in Codex');
+
+    // Unhide all -> all 11 crossovers render cleanly with zero raw EJS tags
+    const bucketsAll = codexMod.classifyWorldbookEntries(wb, { hideDisabledDlc: false, statData: { 同伴: {} } });
+    const crossPeople = bucketsAll.people.filter((p) => p.fullName.startsWith('【同人角色】'));
+    assert.strictEqual(crossPeople.length, 11, 'Expected all 11 crossovers in unhidden Codex');
+    for (const cp of crossPeople) {
+      assert.ok(cp.body.length > 200 && !cp.body.includes('<%'), 'Broken crossover EJS render: ' + cp.fullName);
+    }
+  });
+
   console.log(`\nResult: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 })();

@@ -255,6 +255,20 @@
     }
   }
 
+  var CROSSOVER_LIST = [
+    { id: 'crossover_rudeus', label: '鲁迪乌斯' },
+    { id: 'crossover_subaru', label: '菜月昴' },
+    { id: 'crossover_frieren', label: '芙莉莲' },
+    { id: 'crossover_holo', label: '赫萝&劳伦斯' },
+    { id: 'crossover_laios', label: '莱欧斯&玛露西尔' },
+    { id: 'crossover_goblinslayer', label: '哥布林杀手' },
+    { id: 'crossover_geralt', label: '杰洛特' },
+    { id: 'crossover_tanya', label: '谭雅' },
+    { id: 'crossover_guts', label: '格斯' },
+    { id: 'crossover_kazuma', label: '和真小队' },
+    { id: 'crossover_elaina', label: '伊蕾娜' },
+  ];
+
   function mountOpeningDlcAndChapterPicker() {
     var content8 = document.getElementById('content8');
     if (!content8 || document.getElementById('v4-open-dlc-panel')) return;
@@ -264,7 +278,7 @@
     panel.className = 'v4-open-dlc-panel';
     panel.innerHTML =
       '<div class="v4-open-dlc-hd">' +
-      '  <span>🎛 4.0 开局直选 · 主线 23 章起始点 & 异世界客串开关</span>' +
+      '  <span>🎛 4.0 开局直选 · 主线 23 章起始点 & 异世界客串开关 (11 位)</span>' +
       '  <button type="button" class="v4-open-btn" id="v4-open-full-dlc-ctrl">打开完整 DLC / 主线控制台 ▸</button>' +
       '</div>' +
       '<div class="v4-open-dlc-row">' +
@@ -277,10 +291,18 @@
       '  </select>' +
       '  <button type="button" class="v4-open-btn" id="v4-open-apply-ch">立即同步世界书</button>' +
       '</div>' +
-      '<div class="v4-open-dlc-row">' +
-      '  <label style="cursor:pointer;"><input type="checkbox" id="v4-open-rudeus"> 启用同人客串 · 鲁迪乌斯</label>' +
-      '  <label style="cursor:pointer;margin-left:10px;"><input type="checkbox" id="v4-open-subaru"> 启用同人客串 · 菜月昴</label>' +
-      '  <span id="v4-open-sync-msg" style="margin-left:auto;color:#3b6b3a;font-size:11.5px;"></span>' +
+      '<div class="v4-open-dlc-row" style="align-items:flex-start;flex-direction:column;gap:5px;">' +
+      '  <div style="display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap;">' +
+      '    <strong style="font-size:11.5px;">✨ 同人客串（默认按需勾选用）：</strong>' +
+      '    <button type="button" class="v4-open-btn" id="v4-open-cross-on" style="padding:2px 8px;font-size:11px;">全部开启</button>' +
+      '    <button type="button" class="v4-open-btn" id="v4-open-cross-off" style="padding:2px 8px;font-size:11px;background:#7a6240;">全部关闭</button>' +
+      '    <span id="v4-open-sync-msg" style="margin-left:auto;color:#3b6b3a;font-size:11.5px;"></span>' +
+      '  </div>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;">' +
+      CROSSOVER_LIST.map(function (c) {
+        return '<label style="cursor:pointer;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" class="v4-open-cross-chk" data-dlc-id="' + c.id + '"> ' + c.label + '</label>';
+      }).join('') +
+      '  </div>' +
       '</div>';
 
     content8.insertBefore(panel, content8.firstChild);
@@ -288,8 +310,9 @@
     var openBtn = panel.querySelector('#v4-open-full-dlc-ctrl');
     var chSel = panel.querySelector('#v4-open-ch-sel');
     var applyChBtn = panel.querySelector('#v4-open-apply-ch');
-    var rudChk = panel.querySelector('#v4-open-rudeus');
-    var subChk = panel.querySelector('#v4-open-subaru');
+    var crossChks = Array.from(panel.querySelectorAll('.v4-open-cross-chk'));
+    var crossOnBtn = panel.querySelector('#v4-open-cross-on');
+    var crossOffBtn = panel.querySelector('#v4-open-cross-off');
     var msgEl = panel.querySelector('#v4-open-sync-msg');
 
     openBtn.addEventListener('click', function () {
@@ -310,8 +333,10 @@
           var liveIdx = st.mainEnabled ? (st.activeChapterIdx >= 0 ? st.activeChapterIdx : 0) : -1;
           chSel.value = String(liveIdx);
           window.__V4_SELECTED_CHAPTER__ = liveIdx;
-          if (st.dlcStates.crossover_rudeus) rudChk.checked = !!st.dlcStates.crossover_rudeus.active;
-          if (st.dlcStates.crossover_subaru) subChk.checked = !!st.dlcStates.crossover_subaru.active;
+          crossChks.forEach(function (chk) {
+            var id = chk.getAttribute('data-dlc-id');
+            if (st.dlcStates[id]) chk.checked = !!st.dlcStates[id].active;
+          });
           var includeQuest = document.getElementById('include-quest');
           if (includeQuest) includeQuest.checked = !!st.mainEnabled;
         }
@@ -357,13 +382,28 @@
       }
     };
 
-    rudChk.addEventListener('change', async function () {
-      var core = getParentCore();
-      if (core && core.dlcCtrl) await core.dlcCtrl.toggleDlc('crossover_rudeus', rudChk.checked);
+    crossChks.forEach(function (chk) {
+      chk.addEventListener('change', async function () {
+        var core = getParentCore();
+        var id = chk.getAttribute('data-dlc-id');
+        if (core && core.dlcCtrl) await core.dlcCtrl.toggleDlc(id, chk.checked);
+      });
     });
-    subChk.addEventListener('change', async function () {
+    crossOnBtn.addEventListener('click', async function () {
       var core = getParentCore();
-      if (core && core.dlcCtrl) await core.dlcCtrl.toggleDlc('crossover_subaru', subChk.checked);
+      if (core && core.dlcCtrl && typeof core.dlcCtrl.setAllCrossovers === 'function') {
+        await core.dlcCtrl.setAllCrossovers(true);
+        crossChks.forEach(function (c) { c.checked = true; });
+        msgEl.textContent = '✓ 全部 11 位同人客串已开启';
+      }
+    });
+    crossOffBtn.addEventListener('click', async function () {
+      var core = getParentCore();
+      if (core && core.dlcCtrl && typeof core.dlcCtrl.setAllCrossovers === 'function') {
+        await core.dlcCtrl.setAllCrossovers(false);
+        crossChks.forEach(function (c) { c.checked = false; });
+        msgEl.textContent = '✓ 全部同人客串已关闭（纯西幻模式）';
+      }
     });
 
     hydrateCurrent();

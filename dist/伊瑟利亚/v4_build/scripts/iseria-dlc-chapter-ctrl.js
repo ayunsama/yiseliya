@@ -124,6 +124,87 @@
       conflicts: [],
       matchEntry: (name) => name === '【同人角色】菜月昴',
     },
+    {
+      id: 'crossover_frieren',
+      category: 'crossover',
+      name: '异世界客串 · 芙莉莲',
+      tag: '西幻史诗',
+      desc: '《葬送的芙莉莲》千年精灵魔法使，游走于希尔凡蒂尔与时钟塔收集民间奇术，与英灵/魔王线宿命共鸣。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】芙莉莲',
+    },
+    {
+      id: 'crossover_holo',
+      category: 'crossover',
+      name: '异世界客串 · 赫萝与劳伦斯',
+      tag: '商贸旅途',
+      desc: '《狼与香辛料》丰收贤狼与行商搭档，活跃于卡兰蒂亚海港与黄金秤集市，盘活商贸与产业经营线。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】赫萝与劳伦斯',
+    },
+    {
+      id: 'crossover_laios',
+      category: 'crossover',
+      name: '异世界客串 · 莱欧斯与玛露西尔',
+      tag: '迷宫生态',
+      desc: '《迷宫饭》魔物生态探索与野炊组合，驻扎于 24 座迷宫入口营地，提供魔物弱点与短休料理补给。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】莱欧斯与玛露西尔',
+    },
+    {
+      id: 'crossover_goblinslayer',
+      category: 'crossover',
+      name: '异世界客串 · 哥布林杀手',
+      tag: '边境硬核',
+      desc: '《哥布林杀手》务实边疆老兵，常驻石桥镇/蔷薇镇公会，专精洞窟地形杀与新手期战术教学。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】哥布林杀手',
+    },
+    {
+      id: 'crossover_geralt',
+      category: 'crossover',
+      name: '异世界客串 · 杰洛特',
+      tag: '暗黑奇幻',
+      desc: '《巫师》狼学派猎魔人，钢银双剑、五法印与炼金剑油，游走于乡野酒馆与悬赏栏破解诅咒怪谈。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】杰洛特',
+    },
+    {
+      id: 'crossover_tanya',
+      category: 'crossover',
+      name: '异世界客串 · 谭雅·提古雷查夫',
+      tag: '帝国军政',
+      desc: '《幼女战记》魔导航空步兵少校，入驻奥尔德南帝国边境要塞，以冷血功利与反神权视角碰撞军政线。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】谭雅·提古雷查夫',
+    },
+    {
+      id: 'crossover_guts',
+      category: 'crossover',
+      name: '异世界客串 · 格斯',
+      tag: '暗黑硬汉',
+      desc: '《剑风传奇》黑色剑士，挥舞斩龙巨剑现身莫尔加纳边缘与终焉 IF 线，与艾莉卡形成双巨剑共鸣。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】格斯',
+    },
+    {
+      id: 'crossover_kazuma',
+      category: 'crossover',
+      name: '异世界客串 · 佐藤和真小队',
+      tag: '轻喜整活',
+      desc: '《为美好的世界献上祝福》和真/惠惠/达克妮丝，边境公会债务榜常客，负责轻喜剧调剂与歪招破局。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】佐藤和真小队',
+    },
+    {
+      id: 'crossover_elaina',
+      category: 'crossover',
+      name: '异世界客串 · 伊蕾娜',
+      tag: '游方见闻',
+      desc: '《魔女之旅》灰之魔女，骑扫帚游历 126 座城镇旅馆撰写游记，作为旁观者交换各地隐秘传闻。',
+      conflicts: [],
+      matchEntry: (name) => name === '【同人角色】伊蕾娜',
+    },
   ];
 
   // ===== 完整 23 章官方主线定义（序章 + 第1~22章，分 5 幕） =====
@@ -517,6 +598,30 @@
       return res;
     }
 
+    async function setAllCrossovers(nextEnabled) {
+      const updateWb = resolveGlobalFn('updateWorldbookWith', core);
+      if (!updateWb) {
+        core.env.toast('warning', '当前环境未提供世界书写入接口（updateWorldbookWith）');
+        return { ok: false, reason: 'no_wb_api' };
+      }
+      const wbName = await getTargetWorldbookName();
+      const crossDefs = DLC_DEFS.filter((d) => d.category === 'crossover');
+      let touched = 0;
+      await updateWb(wbName, (entries) => {
+        for (const e of entries) {
+          const name = entryNameOf(e);
+          if (crossDefs.some((d) => d.matchEntry(name))) {
+            setEntryEnabled(e, !!nextEnabled);
+            touched++;
+          }
+        }
+        return entries;
+      });
+      core.bus.emit('dlc:changed', { dlcId: 'crossover_all', enabled: !!nextEnabled, conflictsOff: [] });
+      core.env.toast('success', `全部 ${crossDefs.length} 位同人客串角色已一键${nextEnabled ? '开启' : '关闭'}`);
+      return { ok: true, touched };
+    }
+
     async function setMainStory(enabled, chapterIdx) {
       const updateWb = resolveGlobalFn('updateWorldbookWith', core);
       if (!updateWb) {
@@ -585,7 +690,7 @@
         const groups = [
           { key: 'timeline', title: '⏳ 独立时代 / IF 剧本（开启任意一项将自动关闭另一项，防串戏）' },
           { key: 'region', title: '🗺 独立区域扩展 DLC（可自由组合叠加）' },
-          { key: 'crossover', title: '✨ 异世界联动同人角色（纯西幻游玩建议关闭）' },
+          { key: 'crossover', title: '✨ 异世界联动同人角色（11 位可选，纯西幻游玩可一键全关）', batchCrossover: true },
         ];
         bodyHtml = groups.map((g) => {
           const cards = DLC_DEFS.filter((d) => d.category === g.key).map((d) => {
@@ -597,7 +702,10 @@
               `<button type="button" class="iv4d-switch${ds.active ? ' on' : ''}" data-dlc-id="${d.id}" data-next="${ds.active ? '0' : '1'}">${ds.active ? '● 已开启' : '○ 已关闭'}</button></div>` +
               '</div>';
           }).join('');
-          return `<div class="iv4d-group-hd">${g.title}</div><div class="iv4d-dlc-grid">${cards}</div>`;
+          const batchBtns = g.batchCrossover
+            ? ' <span style="float:right;display:inline-flex;gap:6px;"><button type="button" class="iv4d-switch" id="iv4d-cross-all-on" style="padding:1px 9px;font-size:11px;">全部开启</button><button type="button" class="iv4d-switch" id="iv4d-cross-all-off" style="padding:1px 9px;font-size:11px;">全部关闭</button></span>'
+            : '';
+          return `<div class="iv4d-group-hd">${g.title}${batchBtns}</div><div class="iv4d-dlc-grid">${cards}</div>`;
         }).join('');
       } else {
         const curCh = st.activeChapterIdx >= 0 ? MAIN_CHAPTERS[st.activeChapterIdx] : null;
@@ -634,7 +742,7 @@
         '    <button type="button" class="iv4d-close" id="iv4d-close">✕</button>' +
         '  </div>' +
         '  <div class="iv4d-tabs">' +
-        `    <button type="button" class="iv4d-tab${activeTab === 'dlc' ? ' active' : ''}" data-tab="dlc">📦 DLC 与客串开关 (7)</button>` +
+        `    <button type="button" class="iv4d-tab${activeTab === 'dlc' ? ' active' : ''}" data-tab="dlc">📦 DLC 与客串开关 (${DLC_DEFS.length})</button>` +
         `    <button type="button" class="iv4d-tab${activeTab === 'main' ? ' active' : ''}" data-tab="main">📜 主线 23 章调度</button>` +
         '  </div>' +
         `  <div class="iv4d-body">${bodyHtml}</div>` +
@@ -653,6 +761,10 @@
           await renderModal();
         });
       });
+      const crossAllOn = el.querySelector('#iv4d-cross-all-on');
+      if (crossAllOn) crossAllOn.addEventListener('click', async () => { crossAllOn.disabled = true; await setAllCrossovers(true); await renderModal(); });
+      const crossAllOff = el.querySelector('#iv4d-cross-all-off');
+      if (crossAllOff) crossAllOff.addEventListener('click', async () => { crossAllOff.disabled = true; await setAllCrossovers(false); await renderModal(); });
       const spoilerBtn = el.querySelector('#iv4d-spoiler-btn');
       if (spoilerBtn) spoilerBtn.addEventListener('click', () => { showSpoilers = !showSpoilers; renderModal(); });
       const masterBtn = el.querySelector('#iv4d-main-master');
@@ -716,6 +828,7 @@
       applyMainChapterToStatData,
       readLiveState,
       toggleDlc,
+      setAllCrossovers,
       setMainStory,
       open,
       close,
