@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>神话级 · 法则制定</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: transparent;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 10px;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "华文中宋", "楷体", serif;
+    overflow-x: hidden;
+  }
+  .law-stage { width: 100%; max-width: 760px; }
+  .law-monolith {
+    position: relative;
+    border-radius: 10px;
+    padding: 26px 26px 22px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(212,175,55,0.22) 0%, rgba(88,44,155,0.16) 42%, rgba(8,8,16,0.96) 85%),
+      linear-gradient(165deg, #120e1e 0%, #090812 55%, #161022 100%);
+    border: 1.5px solid rgba(226,188,92,0.68);
+    box-shadow:
+      0 14px 40px rgba(0,0,0,0.75),
+      0 0 28px rgba(212,175,55,0.18),
+      inset 0 0 36px rgba(124,77,255,0.14);
+    color: #f3e8d2;
+    overflow: hidden;
+    animation: lawAppear .8s cubic-bezier(.16,1,.3,1) both;
+  }
+  @keyframes lawAppear {
+    from { opacity: 0; transform: translateY(16px) scale(0.97); filter: brightness(1.4); }
+    to { opacity: 1; transform: none; filter: brightness(1); }
+  }
+  /* 旋转古神星象几何法阵背景 */
+  .law-sigil {
+    position: absolute;
+    right: -65px;
+    top: -65px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    border: 1px solid rgba(226,188,92,0.22);
+    box-shadow: inset 0 0 0 18px rgba(226,188,92,0.03), inset 0 0 0 19px rgba(167,139,250,0.16);
+    pointer-events: none;
+    animation: sigilSpin 38s linear infinite;
+  }
+  .law-sigil::before, .law-sigil::after {
+    content: "";
+    position: absolute;
+    inset: 28px;
+    border: 1px solid rgba(226,188,92,0.18);
+    transform: rotate(45deg);
+  }
+  .law-sigil::after { inset: 52px; border-color: rgba(167,139,250,0.24); transform: rotate(22.5deg); }
+  @keyframes sigilSpin { to { transform: rotate(360deg); } }
+
+  /* 顶部星光扫掠 */
+  .law-sweep {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, rgba(255,232,163,0.12) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: lawSweep 3.8s ease-in-out .4s infinite;
+    pointer-events: none;
+  }
+  @keyframes lawSweep {
+    0% { transform: translateX(-120%); }
+    55%, 100% { transform: translateX(130%); }
+  }
+
+  .law-sfx-btn {
+    position: absolute; left: 16px; top: 14px; z-index: 20;
+    padding: 3px 10px; border-radius: 14px;
+    border: 1px solid rgba(226,188,92,0.5);
+    background: rgba(18,14,30,0.75); color: #f6dc9b;
+    font-size: 11px; font-weight: bold; cursor: pointer;
+    backdrop-filter: blur(4px); transition: all .2s;
+    font-family: inherit;
+  }
+  .law-sfx-btn:hover { background: rgba(212,175,55,0.25); color: #fff; }
+
+  .law-head { text-align: center; position: relative; z-index: 2; margin-bottom: 16px; }
+  .law-kicker {
+    font-size: 11px; letter-spacing: 4px; color: #c9a8ff;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .law-main-title {
+    font-size: 26px; font-weight: 800; letter-spacing: 6px;
+    background: linear-gradient(180deg, #fff9e6 0%, #f3d27a 52%, #b8862b 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 10px rgba(212,175,55,0.45));
+  }
+  .law-sub {
+    font-size: 12px; color: #b9adc8; margin-top: 5px; letter-spacing: 2px;
+  }
+  .law-divider {
+    height: 1px; margin: 14px 0 18px;
+    background: linear-gradient(90deg, transparent, rgba(226,188,92,0.75), rgba(167,139,250,0.6), rgba(226,188,92,0.75), transparent);
+  }
+
+  .law-card {
+    position: relative; z-index: 2;
+    background: rgba(16, 13, 28, 0.72);
+    border: 1px solid rgba(226,188,92,0.36);
+    border-left: 3px solid #e2bc5c;
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    box-shadow: inset 0 0 24px rgba(139,92,246,0.08);
+  }
+  .law-card-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin-bottom: 12px; padding-bottom: 10px;
+    border-bottom: 1px dashed rgba(226,188,92,0.28);
+  }
+  .law-name {
+    font-size: 19px; font-weight: 800; color: #ffe7a8;
+    letter-spacing: 1.5px; margin-right: 4px;
+  }
+  .law-pill {
+    font-size: 11px; padding: 2px 9px; border-radius: 12px; font-weight: 700;
+    border: 1px solid rgba(226,188,92,0.45);
+    background: rgba(212,175,55,0.14); color: #f6dc9b;
+  }
+  .law-pill.purple {
+    border-color: rgba(167,139,250,0.5);
+    background: rgba(139,92,246,0.18); color: #ddd0ff;
+  }
+  .law-pill.cyan {
+    border-color: rgba(103,232,249,0.45);
+    background: rgba(34,211,238,0.12); color: #bae6fd;
+  }
+
+  .law-sec-title {
+    font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+    color: #e6c675; margin: 10px 0 5px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .law-sec-title.rule { color: #c4b5fd; }
+  .law-sec-title.limit { color: #fca5a5; }
+  .law-sec-body {
+    font-size: 13.5px; line-height: 1.72; color: #ede5d8;
+    padding: 9px 12px; border-radius: 6px;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .law-sec-body.rule {
+    background: linear-gradient(135deg, rgba(139,92,246,0.14), rgba(212,175,55,0.08));
+    border-color: rgba(167,139,250,0.35);
+    color: #f8f4ff;
+  }
+  .law-sec-body.limit {
+    background: rgba(220,38,38,0.08);
+    border-color: rgba(248,113,113,0.3);
+    color: #fecaca;
+  }
+
+  .law-foot {
+    position: relative; z-index: 2;
+    margin-top: 14px;
+    display: flex; justify-content: center; align-items: center; gap: 12px;
+    font-size: 11px; color: #a79ab8; letter-spacing: 2px;
+  }
+  .law-seal {
+    display: inline-flex; justify-content: center; align-items: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #f5d376, #9b6b18 75%, #5c3a06);
+    color: #160f04; font-size: 15px; font-weight: 900;
+    border: 1.5px solid #fff3c4;
+    box-shadow: 0 0 18px rgba(212,175,55,0.55);
+    animation: lawSealSlam .7s cubic-bezier(.18,1.5,.35,1) .45s both;
+  }
+  @keyframes lawSealSlam {
+    0% { opacity: 0; transform: scale(2.8) rotate(-25deg); filter: blur(3px); }
+    70% { opacity: 1; transform: scale(0.9) rotate(4deg); filter: blur(0); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .law-star {
+    position: absolute; width: 3px; height: 3px; border-radius: 50%;
+    background: #fff5cc; box-shadow: 0 0 8px #f5d376, 0 0 14px #a78bfa;
+    pointer-events: none; z-index: 1; opacity: 0;
+    animation: starRise 4s ease-in-out infinite;
+  }
+  @keyframes starRise {
+    0% { opacity: 0; transform: translateY(24px) scale(0.3); }
+    40% { opacity: 0.9; }
+    100% { opacity: 0; transform: translateY(-60px) scale(1.2); }
+  }
+</style>
+</head>
+<body>
+  <div class="law-stage">
+    <div class="law-monolith" id="lawBox">
+      <div class="law-sigil"></div>
+      <div class="law-sweep"></div>
+      <div class="law-head">
+        <div class="law-kicker">✦ MYTHIC SOVEREIGNTY · ANCIENT DEITY LAW ✦</div>
+        <div class="law-main-title">法 则 制 定</div>
+        <div class="law-sub">神话级 · 唯有神明、古神与魔王能触及的规则伟力</div>
+      </div>
+      <div class="law-divider"></div>
+      <div id="lawContent"></div>
+      <div class="law-foot">
+        <span>── ❖ ──</span>
+        <span>神律之碑 · 世界规则改写</span>
+        <span>── ❖ ──</span>
+        <span class="law-seal">律</span>
+      </div>
+    </div>
+  </div>
+  <div id="rawData" style="display:none;"><!--__ISERIA_SLOT_BODY_ESC__--></div>
+  <audio id="lawSfx" src="https://assets.mixkit.co/active_storage/sfx/788/788-preview.mp3" preload="auto"></audio>
+
+<script>
+(function(){
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function parseLaws(text) {
+    var out = [];
+    if (!text) return out;
+    var parts = String(text).split(/<法则>\s*/);
+    if (parts.length === 1 && String(text).trim()) parts = ['', String(text)];
+    for (var i = 1; i < parts.length; i++) {
+      var chunk = parts[i].replace(/<\/法则>\s*/g, '');
+      var rec = {};
+      chunk.split(/\r?\n/).forEach(function(line) {
+        line = line.trim();
+        if (!line) return;
+        var ci = line.search(/[:：]\s*/);
+        if (ci <= 0) return;
+        var k = line.slice(0, ci).trim();
+        var v = line.slice(ci + 1).trim();
+        if (k && v) rec[k] = v;
+      });
+      if (Object.keys(rec).length) out.push(rec);
+    }
+    return out;
+  }
+
+  var raw = (document.getElementById('rawData') || {}).textContent || '';
+  var list = parseLaws(raw);
+  var html = '';
+  list.forEach(function(rec) {
+    var name = rec['法则名'] || rec['名称'] || '无名法则';
+    var holder = rec['制定者'] || rec['持有者'] || '';
+    var rank = rec['位格'] || '神话级 · 古神伟力';
+    var range = rec['范围'] || '';
+    var dur = rec['持续'] || rec['持续时间'] || '';
+    var desc = rec['真意'] || rec['描述'] || '';
+    var rule = rec['规则改写'] || rec['效力'] || rec['效果'] || '';
+    var limit = rec['制约'] || rec['代价'] || rec['限制'] || '';
+
+    html += '<div class="law-card">';
+    html += '<div class="law-card-head"><span class="law-name">❖ ' + esc(name) + '</span>';
+    if (rank) html += '<span class="law-pill purple">✦ ' + esc(rank) + '</span>';
+    if (holder) html += '<span class="law-pill">👑 ' + esc(holder) + '</span>';
+    if (range) html += '<span class="law-pill cyan">◎ 范围：' + esc(range) + '</span>';
+    if (dur) html += '<span class="law-pill cyan">⏳ 持续：' + esc(dur) + '</span>';
+    html += '</div>';
+    if (desc) html += '<div class="law-sec-title">✦ 法则真意</div><div class="law-sec-body">' + esc(desc) + '</div>';
+    if (rule) html += '<div class="law-sec-title rule">◈ 规则改写（绝对效力）</div><div class="law-sec-body rule">' + esc(rule) + '</div>';
+    if (limit) html += '<div class="law-sec-title limit">⚠ 神律制约</div><div class="law-sec-body limit">' + esc(limit) + '</div>';
+    html += '</div>';
+  });
+  document.getElementById('lawContent').innerHTML = html || '<div style="text-align:center;color:#999;">※ 尚未制定神话法则 ※</div>';
+
+  var box = document.getElementById('lawBox');
+  for (var s = 0; s < 16; s++) {
+    var st = document.createElement('span');
+    st.className = 'law-star';
+    st.style.left = (5 + Math.random() * 90) + '%';
+    st.style.top = (15 + Math.random() * 75) + '%';
+    st.style.animationDelay = (Math.random() * 3).toFixed(2) + 's';
+    box.appendChild(st);
+  }
+
+  var audio = document.getElementById('lawSfx');
+  audio.volume = 0.65;
+  function playLawSfx() {
+    try {
+      audio.currentTime = 0;
+      var p = audio.play();
+      if (p && p.catch) p.catch(function(){});
+    } catch (e) {}
+  }
+  var btn = document.createElement('button');
+  btn.className = 'law-sfx-btn';
+  btn.type = 'button';
+  btn.textContent = '🔊 神律降临音效';
+  btn.onclick = function(e) { e.stopPropagation(); playLawSfx(); };
+  box.appendChild(btn);
+
+  if (window.name !== 'review_batch_silent') {
+    playLawSfx();
+  }
+})();
+</script>
+</body>
+</html>

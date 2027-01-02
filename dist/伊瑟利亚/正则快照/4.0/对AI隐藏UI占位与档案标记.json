@@ -1,0 +1,18 @@
+{
+  "id": "iseria-v4-prompt-hide-ui",
+  "scriptName": "对AI隐藏UI占位与档案标记",
+  "disabled": false,
+  "runOnEdit": true,
+  "findRegex": "/(?:<StatusPlaceHolderImpl\\/>|<首页>|<Memory>[\\s\\S]*?<\\/Memory>|<initvar>[\\s\\S]*?<\\/initvar>)/g",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    1,
+    2
+  ],
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null,
+  "markdownOnly": false,
+  "promptOnly": true
+}

@@ -1,0 +1,654 @@
+/* ==========================================================================
+* 《伊瑟利亚纪事 · 正文渲染器 v4.0》
+* 全变量驱动（6 套主题 + 4 档字号）· 每楼独立 <form> 作用域 · 宿主持久化联动
+* ========================================================================== */
+[data-parchment] {
+/* 默认主题：羊皮手卷（与《伊瑟利亚·羊皮纸手卷》酒馆外壳无缝一体） */
+--pt-bg1: #faf4e6;
+--pt-bg2: #f5ebd5;
+--pt-bg3: #efe1c3;
+--pt-bg4: #e9d7b3;
+--pt-glow: rgba(255, 251, 238, 0.72);
+--pt-vignette: rgba(112, 78, 38, 0.14);
+--pt-border: #9f7d4e;
+--pt-border-soft: rgba(159, 125, 78, 0.34);
+--pt-corner: #875e2c;
+--pt-shadow: rgba(68, 46, 22, 0.18);
+--pt-accent: #9a6c2a;
+--pt-accent2: #b8873c;
+--pt-title: #4a2f14;
+--pt-title-shadow: rgba(255, 248, 226, 0.75);
+--pt-text: #352416;
+--pt-text-soft: #5f4730;
+--pt-quote: #8c2c22;
+--pt-em: #6e4e2c;
+--pt-strong: #2b180a;
+--pt-panel-bg: rgba(250, 244, 230, 0.97);
+--pt-chip-bg: rgba(159, 125, 78, 0.10);
+--pt-chip-active-bg: rgba(154, 108, 42, 0.22);
+--pt-chip-active-text: #4a2b08;
+--pt-dlg-bg: linear-gradient(168deg, rgba(255, 252, 244, 0.88), rgba(246, 236, 214, 0.82));
+--pt-dlg-tail: #faf4e6;
+--pt-dlg-border: rgba(159, 125, 78, 0.42);
+--pt-dlg-shadow: rgba(74, 50, 24, 0.12);
+--pt-dlg-name: #6b3f16;
+--pt-dlg-mood-bg: rgba(154, 108, 42, 0.13);
+--pt-dlg-mood-text: #7a4e1e;
+--pt-dlg-text: #352416;
+--pt-dlg-quote-mark: rgba(154, 108, 42, 0.18);
+--pt-scene-bg: linear-gradient(135deg, rgba(255, 250, 238, 0.65), rgba(242, 229, 202, 0.48));
+--pt-chapter-bg: linear-gradient(90deg, rgba(154, 108, 42, 0.12), rgba(154, 108, 42, 0.03) 72%, transparent);
+--pt-font: 14.5px;
+--pt-title-size: clamp(19px, 3.2vw, 23px);
+width: 100%;
+max-width: 100%;
+min-height: 160px;
+margin: 14px auto;
+padding: 22px 26px 20px;
+box-sizing: border-box;
+position: relative;
+overflow: hidden;
+contain: layout paint;
+border-radius: 5px;
+border: 1.5px solid var(--pt-border);
+background:
+radial-gradient(ellipse 115% 65% at 50% 0%, var(--pt-glow), transparent 60%),
+radial-gradient(ellipse 120% 90% at 50% 100%, var(--pt-vignette), transparent 68%),
+linear-gradient(168deg, var(--pt-bg1) 0%, var(--pt-bg2) 34%, var(--pt-bg3) 70%, var(--pt-bg4) 100%);
+box-shadow:
+0 8px 26px var(--pt-shadow),
+inset 0 0 0 1px rgba(255, 252, 242, 0.45),
+inset 0 0 42px var(--pt-vignette);
+font-family: "ZhuqueFangsong", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+color: var(--pt-text);
+counter-reset: pt-scene;
+transition: background .25s ease, color .25s ease, border-color .25s ease;
+}
+/* 兼容外层属性与本楼 radio 双通道主题切换（含持久化） */
+[data-parchment][data-pt-theme="dark"],
+[data-parchment]:has(input[name="pt-theme"][value="dark"]:checked) {
+--pt-bg1: #231e19; --pt-bg2: #1d1814; --pt-bg3: #181410; --pt-bg4: #130f0c;
+--pt-glow: rgba(214, 178, 112, 0.09); --pt-vignette: rgba(0, 0, 0, 0.34);
+--pt-border: #7d6640; --pt-border-soft: rgba(182, 152, 98, 0.28);
+--pt-corner: #b59354; --pt-shadow: rgba(0, 0, 0, 0.48);
+--pt-accent: #c8a45c; --pt-accent2: #dfc17c;
+--pt-title: #ecd7a8; --pt-title-shadow: rgba(0, 0, 0, 0.65);
+--pt-text: #e2d5bc; --pt-text-soft: #b2a184;
+--pt-quote: #f0b878; --pt-em: #d5bc8e; --pt-strong: #f6e9cc;
+--pt-panel-bg: rgba(28, 23, 18, 0.97);
+--pt-chip-bg: rgba(200, 164, 92, 0.08);
+--pt-chip-active-bg: rgba(200, 164, 92, 0.26);
+--pt-chip-active-text: #ffefc8;
+--pt-dlg-bg: linear-gradient(168deg, rgba(56, 46, 34, 0.72), rgba(26, 22, 18, 0.84));
+--pt-dlg-tail: #2b231b; --pt-dlg-border: rgba(200, 168, 110, 0.34);
+--pt-dlg-shadow: rgba(0, 0, 0, 0.36); --pt-dlg-name: #ecd6a2;
+--pt-dlg-mood-bg: rgba(200, 164, 92, 0.16); --pt-dlg-mood-text: #e6c98a;
+--pt-dlg-text: #e5d8bf; --pt-dlg-quote-mark: rgba(216, 184, 118, 0.14);
+--pt-scene-bg: linear-gradient(135deg, rgba(46, 38, 28, 0.62), rgba(24, 20, 16, 0.72));
+--pt-chapter-bg: linear-gradient(90deg, rgba(200, 164, 92, 0.16), rgba(200, 164, 92, 0.03) 72%, transparent);
+}
+[data-parchment][data-pt-theme="royal"],
+[data-parchment]:has(input[name="pt-theme"][value="royal"]:checked) {
+--pt-bg1: #1e1924; --pt-bg2: #18131d; --pt-bg3: #130f18; --pt-bg4: #0e0b12;
+--pt-glow: rgba(212, 175, 55, 0.11); --pt-vignette: rgba(0, 0, 0, 0.40);
+--pt-border: #a88630; --pt-border-soft: rgba(212, 175, 55, 0.32);
+--pt-corner: #d9b54a; --pt-shadow: rgba(0, 0, 0, 0.54);
+--pt-accent: #d8b24c; --pt-accent2: #f0d27a;
+--pt-title: #f6e1a2; --pt-title-shadow: rgba(0, 0, 0, 0.72);
+--pt-text: #e6decf; --pt-text-soft: #b2a6be;
+--pt-quote: #f2c96e; --pt-em: #d6c396; --pt-strong: #fff2cc;
+--pt-panel-bg: rgba(24, 19, 30, 0.97);
+--pt-chip-bg: rgba(212, 175, 55, 0.08);
+--pt-chip-active-bg: rgba(212, 175, 55, 0.28);
+--pt-chip-active-text: #fff3c4;
+--pt-dlg-bg: linear-gradient(168deg, rgba(48, 38, 60, 0.72), rgba(22, 18, 28, 0.86));
+--pt-dlg-tail: #251e2e; --pt-dlg-border: rgba(212, 175, 55, 0.38);
+--pt-dlg-shadow: rgba(0, 0, 0, 0.42); --pt-dlg-name: #f5de98;
+--pt-dlg-mood-bg: rgba(212, 175, 55, 0.16); --pt-dlg-mood-text: #f0d27a;
+--pt-dlg-text: #e8e0d2; --pt-dlg-quote-mark: rgba(212, 175, 55, 0.16);
+--pt-scene-bg: linear-gradient(135deg, rgba(42, 34, 52, 0.65), rgba(20, 16, 26, 0.76));
+--pt-chapter-bg: linear-gradient(90deg, rgba(212, 175, 55, 0.18), rgba(212, 175, 55, 0.03) 72%, transparent);
+}
+[data-parchment][data-pt-theme="dawn"],
+[data-parchment][data-pt-theme="simple"],
+[data-parchment]:has(input[name="pt-theme"][value="dawn"]:checked) {
+--pt-bg1: #fdfbf6; --pt-bg2: #faf6ed; --pt-bg3: #f5efe2; --pt-bg4: #efe7d6;
+--pt-glow: rgba(255, 255, 255, 0.85); --pt-vignette: rgba(130, 102, 66, 0.07);
+--pt-border: #c5b08d; --pt-border-soft: rgba(176, 150, 112, 0.30);
+--pt-corner: #a6895b; --pt-shadow: rgba(84, 64, 38, 0.10);
+--pt-accent: #8f6b36; --pt-accent2: #b0884a;
+--pt-title: #3c2917; --pt-title-shadow: rgba(255, 255, 255, 0.8);
+--pt-text: #2e2218; --pt-text-soft: #66533f;
+--pt-quote: #8c3228; --pt-em: #695035; --pt-strong: #1f140a;
+--pt-panel-bg: rgba(253, 251, 246, 0.98);
+--pt-chip-bg: rgba(154, 126, 84, 0.08);
+--pt-chip-active-bg: rgba(143, 107, 54, 0.20);
+--pt-chip-active-text: #3d260c;
+--pt-dlg-bg: linear-gradient(168deg, rgba(255, 255, 252, 0.94), rgba(248, 242, 230, 0.88));
+--pt-dlg-tail: #fdfbf6; --pt-dlg-border: rgba(176, 150, 112, 0.38);
+--pt-dlg-shadow: rgba(84, 64, 38, 0.08); --pt-dlg-name: #613d1a;
+--pt-dlg-mood-bg: rgba(143, 107, 54, 0.11); --pt-dlg-mood-text: #734f23;
+--pt-dlg-text: #2e2218; --pt-dlg-quote-mark: rgba(143, 107, 54, 0.14);
+--pt-scene-bg: linear-gradient(135deg, rgba(255, 254, 250, 0.85), rgba(245, 238, 224, 0.65));
+--pt-chapter-bg: linear-gradient(90deg, rgba(143, 107, 54, 0.10), rgba(143, 107, 54, 0.02) 72%, transparent);
+}
+[data-parchment][data-pt-theme="night"],
+[data-parchment]:has(input[name="pt-theme"][value="night"]:checked) {
+--pt-bg1: #161f30; --pt-bg2: #121928; --pt-bg3: #0e1421; --pt-bg4: #0a0f1a;
+--pt-glow: rgba(124, 168, 224, 0.11); --pt-vignette: rgba(0, 0, 0, 0.38);
+--pt-border: #4d6e9e; --pt-border-soft: rgba(114, 156, 212, 0.30);
+--pt-corner: #7ba6dc; --pt-shadow: rgba(0, 0, 0, 0.50);
+--pt-accent: #7da6dc; --pt-accent2: #a8c7f0;
+--pt-title: #dceaff; --pt-title-shadow: rgba(0, 0, 0, 0.7);
+--pt-text: #d6e0ee; --pt-text-soft: #93a7c4;
+--pt-quote: #a2cdfa; --pt-em: #b3c8e6; --pt-strong: #f0f6ff;
+--pt-panel-bg: rgba(18, 25, 40, 0.97);
+--pt-chip-bg: rgba(125, 166, 220, 0.09);
+--pt-chip-active-bg: rgba(125, 166, 220, 0.26);
+--pt-chip-active-text: #e6f1ff;
+--pt-dlg-bg: linear-gradient(168deg, rgba(30, 44, 68, 0.72), rgba(16, 23, 38, 0.86));
+--pt-dlg-tail: #1a2538; --pt-dlg-border: rgba(125, 166, 220, 0.34);
+--pt-dlg-shadow: rgba(0, 0, 0, 0.38); --pt-dlg-name: #b6d4f8;
+--pt-dlg-mood-bg: rgba(125, 166, 220, 0.16); --pt-dlg-mood-text: #a4c6f0;
+--pt-dlg-text: #dae4f2; --pt-dlg-quote-mark: rgba(125, 166, 220, 0.16);
+--pt-scene-bg: linear-gradient(135deg, rgba(28, 40, 62, 0.65), rgba(14, 20, 34, 0.78));
+--pt-chapter-bg: linear-gradient(90deg, rgba(125, 166, 220, 0.16), rgba(125, 166, 220, 0.03) 72%, transparent);
+}
+[data-parchment][data-pt-theme="crimson"],
+[data-parchment]:has(input[name="pt-theme"][value="crimson"]:checked) {
+--pt-bg1: #241417; --pt-bg2: #1d0f12; --pt-bg3: #160b0e; --pt-bg4: #100709;
+--pt-glow: rgba(204, 72, 86, 0.12); --pt-vignette: rgba(0, 0, 0, 0.42);
+--pt-border: #8c3842; --pt-border-soft: rgba(196, 86, 98, 0.32);
+--pt-corner: #c4525e; --pt-shadow: rgba(0, 0, 0, 0.55);
+--pt-accent: #cf636e; --pt-accent2: #e8a47c;
+--pt-title: #f5d2c8; --pt-title-shadow: rgba(0, 0, 0, 0.75);
+--pt-text: #e6d4d0; --pt-text-soft: #b89896;
+--pt-quote: #f29a8c; --pt-em: #deb4a8; --pt-strong: #ffebe6;
+--pt-panel-bg: rgba(28, 14, 17, 0.97);
+--pt-chip-bg: rgba(207, 99, 110, 0.09);
+--pt-chip-active-bg: rgba(207, 99, 110, 0.28);
+--pt-chip-active-text: #ffe5e0;
+--pt-dlg-bg: linear-gradient(168deg, rgba(58, 28, 34, 0.72), rgba(26, 13, 16, 0.86));
+--pt-dlg-tail: #2e171b; --pt-dlg-border: rgba(207, 99, 110, 0.36);
+--pt-dlg-shadow: rgba(0, 0, 0, 0.42); --pt-dlg-name: #f5b8ae;
+--pt-dlg-mood-bg: rgba(207, 99, 110, 0.16); --pt-dlg-mood-text: #f0a89e;
+--pt-dlg-text: #ead8d4; --pt-dlg-quote-mark: rgba(207, 99, 110, 0.16);
+--pt-scene-bg: linear-gradient(135deg, rgba(50, 24, 30, 0.65), rgba(22, 11, 14, 0.78));
+--pt-chapter-bg: linear-gradient(90deg, rgba(207, 99, 110, 0.18), rgba(207, 99, 110, 0.03) 72%, transparent);
+}
+/* 字号档位（属性 + radio 双通道） */
+[data-parchment][data-pt-font="f13"],
+[data-parchment]:has(input[name="pt-font"][value="f13"]:checked) { --pt-font: 13px; }
+[data-parchment][data-pt-font="f14"],
+[data-parchment]:has(input[name="pt-font"][value="f14"]:checked) { --pt-font: 14.5px; }
+[data-parchment][data-pt-font="f16"],
+[data-parchment]:has(input[name="pt-font"][value="f16"]:checked) { --pt-font: 16px; }
+[data-parchment][data-pt-font="f18"],
+[data-parchment]:has(input[name="pt-font"][value="f18"]:checked) { --pt-font: 18px; }
+/* 纸纹与双层边饰 */
+[data-parchment] .pt-paper-grain {
+position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.28;
+background-image: radial-gradient(var(--pt-border-soft) 0.7px, transparent 0.7px);
+background-size: 18px 18px;
+}
+[data-parchment] .pt-inner-border {
+position: absolute; inset: 7px; pointer-events: none; z-index: 1;
+border: 1px solid var(--pt-border-soft); border-radius: 2px;
+}
+[data-parchment] .pt-frame-corners { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+[data-parchment] .pt-frame-corners i {
+position: absolute; width: 22px; height: 22px; border-color: var(--pt-corner); border-style: solid; border-width: 0; opacity: 0.78;
+}
+[data-parchment] .pt-frame-corners i:nth-child(1) { top: 4px; left: 4px; border-top-width: 2.5px; border-left-width: 2.5px; border-radius: 2px 0 0 0; }
+[data-parchment] .pt-frame-corners i:nth-child(2) { top: 4px; right: 4px; border-top-width: 2.5px; border-right-width: 2.5px; border-radius: 0 2px 0 0; }
+[data-parchment] .pt-frame-corners i:nth-child(3) { bottom: 4px; left: 4px; border-bottom-width: 2.5px; border-left-width: 2.5px; border-radius: 0 0 0 2px; }
+[data-parchment] .pt-frame-corners i:nth-child(4) { bottom: 4px; right: 4px; border-bottom-width: 2.5px; border-right-width: 2.5px; border-radius: 0 0 2px 0; }
+/* 右上角 ⚙ 风格切换面板 */
+[data-parchment] .pt-cfg-form { position: absolute; top: 12px; right: 12px; z-index: 20; margin: 0; }
+[data-parchment] .pt-cfg-btn {
+display: inline-flex; align-items: center; justify-content: center;
+width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+background: var(--pt-panel-bg); border: 1px solid var(--pt-border);
+color: var(--pt-accent); box-shadow: 0 2px 8px var(--pt-shadow);
+transition: transform .22s ease, border-color .2s;
+user-select: none;
+}
+[data-parchment] .pt-cfg-btn:hover { transform: rotate(35deg) scale(1.06); border-color: var(--pt-accent2); }
+[data-parchment] .pt-toggle { position: absolute; opacity: 0; pointer-events: none; }
+[data-parchment] .pt-cfg-icon { font-size: 14px; line-height: 1; }
+[data-parchment] .pt-cfg-panel {
+display: none; position: absolute; top: 34px; right: 0; width: 224px;
+padding: 12px 12px 10px; border-radius: 8px;
+background: var(--pt-panel-bg); border: 1.5px solid var(--pt-border);
+box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+[data-parchment] .pt-cfg-form:has(.pt-toggle:checked) .pt-cfg-panel { display: block; animation: ptPop .18s ease-out; }
+@keyframes ptPop { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+[data-parchment] .pt-cfg-title { text-align: center; font-size: 12px; font-weight: 700; color: var(--pt-accent); letter-spacing: 2px; margin-bottom: 8px; }
+[data-parchment] .pt-cfg-sub { font-size: 11px; color: var(--pt-text-soft); margin: 0 0 6px 2px; letter-spacing: 1px; }
+[data-parchment] .pt-cfg-divider { height: 1px; background: var(--pt-border-soft); margin: 9px 0 7px; }
+[data-parchment] .pt-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+[data-parchment] .pt-chip {
+display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+padding: 4px 8px; border-radius: 5px; font-size: 11.5px; color: var(--pt-text);
+background: var(--pt-chip-bg); border: 1px solid var(--pt-border-soft);
+transition: background .15s, border-color .15s;
+}
+[data-parchment] .pt-chip input { position: absolute; opacity: 0; pointer-events: none; }
+[data-parchment] .pt-chip:hover { border-color: var(--pt-accent); }
+[data-parchment] .pt-chip:has(input:checked) {
+background: var(--pt-chip-active-bg); border-color: var(--pt-accent);
+color: var(--pt-chip-active-text); font-weight: 700;
+}
+[data-parchment] .pt-dot {
+display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid; flex-shrink: 0;
+}
+[data-parchment] .pt-cfg-foot {
+margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--pt-border-soft);
+font-size: 10px; color: var(--pt-text-soft); text-align: center; opacity: 0.85;
+}
+/* 卷首标题与饰线 */
+[data-parchment] .pt-header { position: relative; z-index: 2; text-align: center; padding: 4px 28px 8px; }
+[data-parchment] .pt-eyebrow {
+display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px;
+}
+[data-parchment] .pt-eyebrow-line { width: 42px; height: 1px; background: linear-gradient(90deg, transparent, var(--pt-accent), transparent); opacity: 0.65; }
+[data-parchment] .pt-eyebrow-star { font-size: 10px; color: var(--pt-accent2); }
+[data-parchment] .pt-eyebrow-text { font-size: 10px; letter-spacing: 3.5px; color: var(--pt-accent); font-weight: 600; opacity: 0.85; }
+[data-parchment] .pt-main-title {
+font-size: var(--pt-title-size); font-weight: 700; letter-spacing: 8px; padding-left: 8px;
+color: var(--pt-title); text-shadow: 0 1px 2px var(--pt-title-shadow); line-height: 1.3;
+}
+[data-parchment] .pt-header-orn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 7px; }
+[data-parchment] .pt-orn-rule { flex: 1; max-width: 110px; height: 1px; background: linear-gradient(90deg, transparent, var(--pt-border), transparent); opacity: 0.7; }
+[data-parchment] .pt-orn-diamond { font-size: 10px; color: var(--pt-accent); opacity: 0.8; }
+/* 时空存档印记条 */
+[data-parchment] .pt-savebar {
+position: relative; z-index: 3;
+display: flex; align-items: center; justify-content: center; gap: 8px 12px; flex-wrap: wrap;
+margin: 6px 4px 14px; padding: 7px 14px; border-radius: 10px;
+background: linear-gradient(180deg, var(--pt-chip-bg), transparent 140%);
+border: 1px solid var(--pt-border-soft);
+box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 10px rgba(0,0,0,0.08);
+font-size: 11.5px; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+[data-parchment] .pt-save-label {
+color: var(--pt-accent); font-weight: 700; letter-spacing: 2px; font-size: 11px;
+display: inline-flex; align-items: center; gap: 4px; opacity: 0.92;
+}
+[data-parchment] .pt-save-slots {
+display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap;
+}
+[data-parchment] .pt-save-group {
+display: inline-flex; align-items: center; gap: 4px;
+padding: 3px 6px 3px 7px; border-radius: 7px;
+background: rgba(128,128,128,0.06);
+border: 1px solid var(--pt-border-soft);
+transition: border-color .2s, background .2s, box-shadow .2s;
+}
+[data-parchment] .pt-save-group.has-save {
+background: var(--pt-chip-active-bg);
+border-color: var(--pt-accent);
+box-shadow: 0 0 10px rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.05);
+}
+[data-parchment] .pt-slot-num {
+display: inline-flex; align-items: center; justify-content: center;
+width: 18px; height: 18px; border-radius: 4px;
+font-family: Georgia, "Times New Roman", serif; font-size: 11px; font-weight: 700;
+color: var(--pt-text-soft); background: rgba(128,128,128,0.12);
+}
+[data-parchment] .pt-save-group.has-save .pt-slot-num {
+color: var(--pt-accent); background: rgba(255,255,255,0.08);
+}
+[data-parchment] .pt-slot-meta {
+color: var(--pt-text-soft); font-size: 10.5px; opacity: 0.72;
+margin-right: 2px; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-parchment] .pt-save-group.has-save .pt-slot-meta {
+color: var(--pt-text); opacity: 0.96; font-weight: 600;
+}
+[data-parchment] .pt-save-btn, [data-parchment] .pt-load-btn {
+cursor: pointer; padding: 2px 7px; border-radius: 5px; font-size: 10.5px; line-height: 1.45;
+border: 1px solid var(--pt-border-soft); background: rgba(255,255,255,0.04); color: var(--pt-text);
+transition: transform .12s, background .15s, border-color .15s, color .15s, opacity .15s;
+}
+[data-parchment] .pt-save-btn:hover {
+background: var(--pt-chip-active-bg); border-color: var(--pt-accent); color: var(--pt-accent); transform: translateY(-1px);
+}
+[data-parchment] .pt-load-btn { opacity: 0.42; }
+[data-parchment] .pt-save-group.has-save .pt-load-btn {
+opacity: 0.96; border-color: var(--pt-accent); color: var(--pt-accent);
+}
+[data-parchment] .pt-load-btn:hover {
+background: var(--pt-chip-active-bg); border-color: var(--pt-accent); opacity: 1; transform: translateY(-1px);
+}
+[data-parchment] .pt-save-info { color: var(--pt-text-soft); font-size: 11px; }
+/* 正文排版主体 */
+[data-parchment] .pt-body {
+position: relative; z-index: 2; padding: 4px 8px;
+font-size: var(--pt-font); line-height: 1.98; letter-spacing: 0.035em;
+color: var(--pt-text); white-space: pre-line; word-break: break-word;
+}
+[data-parchment] .pt-body p { margin: 0 0 0.9em; color: var(--pt-text); }
+[data-parchment] .pt-body p:last-child { margin-bottom: 0; }
+[data-parchment] .pt-body strong { color: var(--pt-strong); font-weight: 700; }
+[data-parchment] .pt-body em { color: var(--pt-em); font-style: italic; }
+[data-parchment] .pt-body q { color: var(--pt-quote); }
+[data-parchment] .pt-body blockquote {
+margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--pt-accent);
+background: var(--pt-chip-bg); border-radius: 0 4px 4px 0; color: var(--pt-text-soft);
+}
+[data-parchment] .pt-body hr {
+border: none; height: 1px; margin: 16px auto; max-width: 72%;
+background: linear-gradient(90deg, transparent, var(--pt-border), transparent);
+}
+/* 卷尾饰纹 */
+[data-parchment] .pt-footer {
+position: relative; z-index: 2; display: flex; align-items: center; justify-content: center;
+gap: 12px; margin-top: 14px; padding-top: 4px; opacity: 0.6;
+}
+[data-parchment] .pt-foot-rule { flex: 1; max-width: 90px; height: 1px; background: linear-gradient(90deg, transparent, var(--pt-border), transparent); }
+[data-parchment] .pt-foot-glyph { font-size: 11px; letter-spacing: 8px; padding-left: 8px; color: var(--pt-accent); }
+/* ===== 章节头 (.pt-chapter) ===== */
+[data-parchment] .pt-chapter {
+position: relative; display: flex; align-items: center; gap: 10px;
+margin: 18px 0 16px; padding: 11px 16px;
+background: var(--pt-chapter-bg);
+border-left: 4px solid var(--pt-accent);
+border-top: 1px solid var(--pt-border-soft);
+border-bottom: 1px solid var(--pt-border-soft);
+border-radius: 0 5px 5px 0;
+}
+[data-parchment] .pt-chapter .orn { color: var(--pt-accent2); font-size: 0.9em; opacity: 0.85; flex-shrink: 0; }
+[data-parchment] .pt-chapter .nm {
+font-size: clamp(17px, 2.6vw, 21px); font-weight: 700; letter-spacing: 3px;
+color: var(--pt-title); line-height: 1.35;
+}
+/* ===== 场景卡 (.pt-scene) ===== */
+[data-parchment] .pt-scene {
+counter-increment: pt-scene;
+display: flex; align-items: stretch; gap: 14px;
+margin: 16px 0 14px; padding: 12px 16px 12px 12px;
+background: var(--pt-scene-bg);
+border: 1px solid var(--pt-border-soft);
+border-left: 3px solid var(--pt-accent);
+border-radius: 5px;
+box-shadow: 0 3px 12px var(--pt-dlg-shadow);
+}
+[data-parchment] .pt-scene .no {
+flex: 0 0 42px; display: flex; align-items: center; justify-content: center;
+border-right: 1px solid var(--pt-border-soft); padding-right: 10px;
+font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 700;
+color: var(--pt-accent); opacity: 0.72; line-height: 1;
+}
+[data-parchment] .pt-scene .no::before { content: counter(pt-scene, decimal-leading-zero); }
+[data-parchment] .pt-scene .bd { flex: 1 1 auto; min-width: 0; }
+[data-parchment] .pt-scene .loc {
+font-size: 1.12em; font-weight: 700; color: var(--pt-title); letter-spacing: 1.5px; margin-bottom: 3px;
+}
+[data-parchment] .pt-scene .meta {
+display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.84em; color: var(--pt-accent); margin-bottom: 5px;
+}
+[data-parchment] .pt-scene .meta[data-t=""][data-m=""] { display: none; }
+[data-parchment] .pt-scene .meta span[data-v=""] { display: none; }
+[data-parchment] .pt-scene .ex { font-size: 0.94em; color: var(--pt-text-soft); line-height: 1.75; }
+/* ===== 对话气泡 (.isa-dlg · 全主题自适应) ===== */
+.isa-dlg {
+display: flex; align-items: flex-start; gap: 13px; margin: 14px 0 18px; position: relative; z-index: 2;
+}
+.isa-dlg img.pt-av {
+display: inline-block; width: 60px; height: 60px; object-fit: cover; margin: 0; flex: 0 0 auto;
+border-radius: 12px; border: 2px solid var(--pt-border);
+background: #f5efe0;
+box-shadow: 0 4px 12px var(--pt-dlg-shadow), 0 0 0 1px var(--pt-border-soft);
+}
+.isa-dlg-body {
+position: relative; flex: 1 1 auto; min-width: 0;
+background: var(--pt-dlg-bg);
+border: 1px solid var(--pt-dlg-border);
+border-radius: 3px 14px 14px 14px;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px var(--pt-dlg-shadow);
+padding: 11px 16px 11px 18px;
+}
+.isa-dlg-body::before {
+content: ""; position: absolute; left: -6px; top: 20px; width: 10px; height: 10px;
+transform: rotate(45deg); background: var(--pt-dlg-tail);
+border-left: 1px solid var(--pt-dlg-border); border-bottom: 1px solid var(--pt-dlg-border);
+}
+.isa-dlg-body::after {
+content: "❝"; position: absolute; right: 12px; top: 0; font-size: 28px;
+font-family: Georgia, serif; color: var(--pt-dlg-quote-mark); pointer-events: none;
+}
+.isa-dlg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.isa-dlg-name { font-weight: 700; color: var(--pt-dlg-name); font-size: 13.5px; letter-spacing: 0.8px; }
+.isa-dlg-mood {
+font-size: 11px; padding: 1px 8px; border-radius: 999px;
+background: var(--pt-dlg-mood-bg); color: var(--pt-dlg-mood-text);
+border: 1px solid var(--pt-border-soft); font-weight: 600;
+}
+.isa-dlg-mood:empty { display: none; }
+.isa-dlg-text { color: var(--pt-dlg-text); font-size: var(--pt-font, 14.5px); line-height: 1.85; }
+/* ===== 花括号头像（图床：本地酒馆静态目录 / GitHub 仓库备份）===== */
+img.pt-av { display:inline-block; vertical-align:middle; width:64px; height:64px;
+object-fit:cover; border-radius:12px; margin:2px 6px; background:#fff;
+border:1px solid rgba(128,128,128,.45); box-shadow:0 2px 8px rgba(0,0,0,.35); }
+
+
+
+
+img.pt-av[data-n="柊悠真"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/yuzuma.png"); }
+img.pt-av[data-n="悠真"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/yuzuma.png"); }
+
+
+img.pt-av[data-n="爱德华七世"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/edward.png"); }
+img.pt-av[data-n="爱德华"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/edward.png"); }
+img.pt-av[data-n="弗里德里希三世"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/friedrich.png"); }
+img.pt-av[data-n="弗里德里希"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/friedrich.png"); }
+img.pt-av[data-n="伊莲娜·索菲亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/elena.png"); }
+img.pt-av[data-n="伊莲娜"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/elena.png"); }
+img.pt-av[data-n="加雷斯·兰斯洛特"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/gareth.png"); }
+img.pt-av[data-n="加雷斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/gareth.png"); }
+img.pt-av[data-n="兰斯·加兰德"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/lance.png"); }
+img.pt-av[data-n="兰斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/lance.png"); }
+img.pt-av[data-n="伊丽莎白·阿尔比恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/elizabeth.png"); }
+img.pt-av[data-n="伊丽莎白"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/elizabeth.png"); }
+
+
+
+
+
+
+
+
+img.pt-av[data-n="海雷丁·范·德·瓦尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/hayreddin.png"); }
+img.pt-av[data-n="杜根·布莱索"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/16.png"); }
+img.pt-av[data-n="杜根"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/16.png"); }
+img.pt-av[data-n="莱恩·希尔斯卡"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/17.png"); }
+img.pt-av[data-n="莱恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/17.png"); }
+img.pt-av[data-n="塞拉娜·沃克"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/18.png"); }
+img.pt-av[data-n="塞拉娜"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/18.png"); }
+img.pt-av[data-n="莉莉安·哈洛"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/19.png"); }
+img.pt-av[data-n="莉莉安"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/19.png"); }
+img.pt-av[data-n="马可·奥里安尼"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/20.png"); }
+img.pt-av[data-n="马可"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/20.png"); }
+img.pt-av[data-n="奥古斯都·塞拉斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/21.png"); }
+img.pt-av[data-n="奥古斯都"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/21.png"); }
+
+
+img.pt-av[data-n="本尼迪克图斯十三世"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/23.png"); }
+img.pt-av[data-n="本尼迪克图斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/23.png"); }
+img.pt-av[data-n="塞兰迪尔·艾尔西尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/24.png"); }
+img.pt-av[data-n="塞兰迪尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/24.png"); }
+img.pt-av[data-n="巴尔丁·格朗姆"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/25.png"); }
+img.pt-av[data-n="巴尔丁"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/25.png"); }
+img.pt-av[data-n="阿图尔·戈尔卡"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/26.png"); }
+img.pt-av[data-n="阿图尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/26.png"); }
+img.pt-av[data-n="瓦尔特·弗拉克拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/27.png"); }
+img.pt-av[data-n="瓦尔特"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/27.png"); }
+img.pt-av[data-n="涅瑞雅·穆尔纳"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/28.png"); }
+img.pt-av[data-n="涅瑞雅"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/28.png"); }
+img.pt-av[data-n="泽菲洛斯·瑟拉艾洛"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/29.png"); }
+img.pt-av[data-n="泽菲洛斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/29.png"); }
+img.pt-av[data-n="克劳斯·里希特"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/30.png"); }
+img.pt-av[data-n="克劳斯"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/30.png"); }
+img.pt-av[data-n="亨利·阿尔比恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/31.png"); }
+img.pt-av[data-n="亨利"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/31.png"); }
+img.pt-av[data-n="理查德·阿尔比恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/32.png"); }
+img.pt-av[data-n="爱德华·阿尔比恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/edward.png"); }
+img.pt-av[data-n="弗里德里希·冯·艾森哈特"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/friedrich.png"); }
+img.pt-av[data-n="露易丝·维拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/15.png"); }
+img.pt-av[data-n="露易丝"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/15.png"); }
+img.pt-av[data-n="理查德"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/32.png"); }
+img.pt-av[data-n="海雷丁"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/hayreddin.png"); }
+img.pt-av[data-n="薇娅拉·西尔弗曼"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/viara.png"); }
+img.pt-av[data-n="薇娅拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/viara.png"); }
+img.pt-av[data-n="西尔弗曼"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/viara.png"); }
+
+
+
+
+
+img.pt-av[data-n="穆尔纳"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/aquia.png"); }
+img.pt-av[data-n="瑟菲"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/sephi.png"); }
+img.pt-av[data-n="嘟拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/dulla.png"); }
+
+img.pt-av[data-n="诺克提亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/alia_noktia.png"); }
+
+
+img.pt-av[data-n="莉娜"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/lina.png"); }
+img.pt-av[data-n="艾琳"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/erin.png"); }
+img.pt-av[data-n="塞西莉亚·法恩迪尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/cecilia.png"); }
+img.pt-av[data-n="塞西莉亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/cecilia.png"); }
+img.pt-av[data-n="五十岚铃"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/suzu.png"); }
+img.pt-av[data-n="铃"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/suzu.png"); }
+img.pt-av[data-n="九条千早"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/chihaya.png"); }
+img.pt-av[data-n="千早"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/chihaya.png"); }
+img.pt-av[data-n="星野遥"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/haruka.png"); }
+img.pt-av[data-n="遥"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/haruka.png"); }
+img.pt-av[data-n="清水结衣"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/yui.png"); }
+img.pt-av[data-n="结衣"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/yui.png"); }
+
+
+img.pt-av[data-n="卡拉克·特兰佐克"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/kalak.jpg"); }
+img.pt-av[data-n="卡拉克"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/kalak.jpg"); }
+img.pt-av[data-n="恩雅·因蒂鲁纳"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/enya.jpg"); }
+img.pt-av[data-n="恩雅"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/enya.jpg"); }
+img.pt-av[data-n="卡帕比尔德·巴拉库兹"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/copper.jpg"); }
+img.pt-av[data-n="卡帕比尔德"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/copper.jpg"); }
+
+
+img.pt-av[data-n="奥菲莉亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/ophilia.jpg?v=20261203b"); }
+img.pt-av[data-n="瓦伦·弗拉克拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/valen.jpg"); }
+img.pt-av[data-n="瓦伦"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/valen.jpg"); }
+img.pt-av[data-n="艾伦·弗林特"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/allen.jpg"); }
+img.pt-av[data-n="艾伦"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/allen.jpg"); }
+
+
+img.pt-av[data-n="加百列·索利安"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/sera.jpg?v=20261202b"); }
+img.pt-av[data-n="加百列"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/sera.jpg?v=20261202b"); }
+img.pt-av[data-n="艾蕾亚·索菲亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/eria.jpg"); }
+img.pt-av[data-n="艾蕾亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/eria.jpg"); }
+img.pt-av[data-n="凯尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/kel.jpg"); }
+img.pt-av[data-n="希尔薇娅·艾恩诺尔"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/sylvia.jpg"); }
+img.pt-av[data-n="希尔薇娅"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/sylvia.jpg"); }
+img.pt-av[data-n="卡拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/kara.jpg?v=20261202b"); }
+img.pt-av[data-n="菲恩"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/finn.jpg"); }
+img.pt-av[data-n="克拉拉·索菲亚"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/pq_clara.jpg"); }
+img.pt-av[data-n="克拉拉"] { content: url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@3761e27/avatars/thumb/pq_clara.jpg"); }
+img.pt-av[data-n="贵族"],img.pt-av[data-n="女贵族"],img.pt-av[data-n="贵族女士"],img.pt-av[data-n="贵妇"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/noble.jpg");}
+img.pt-av[data-n="正派男贵族"],img.pt-av[data-n="男贵族"],img.pt-av[data-n="领主"],img.pt-av[data-n="伯爵"],img.pt-av[data-n="男爵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/noble_m.jpg");}
+img.pt-av[data-n="纨绔贵族"],img.pt-av[data-n="贵族公子"],img.pt-av[data-n="纨绔子弟"],img.pt-av[data-n="少爷"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/noble_fop.jpg");}
+img.pt-av[data-n="瘦贵族"],img.pt-av[data-n="阴沉贵族"],img.pt-av[data-n="宫廷谋士"],img.pt-av[data-n="大臣"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/noble_thin.jpg");}
+img.pt-av[data-n="老管家"],img.pt-av[data-n="管家"],img.pt-av[data-n="执事"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/butler.jpg");}
+img.pt-av[data-n="女仆"],img.pt-av[data-n="侍女"],img.pt-av[data-n="女佣"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/maid.jpg");}
+img.pt-av[data-n="教士"],img.pt-av[data-n="牧师"],img.pt-av[data-n="神父"],img.pt-av[data-n="神官"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/priest.jpg");}
+img.pt-av[data-n="普通主教"],img.pt-av[data-n="主教"],img.pt-av[data-n="大主教"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/bishop_normal.jpg");}
+img.pt-av[data-n="肥胖主教"],img.pt-av[data-n="胖主教"],img.pt-av[data-n="贪婪主教"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/bishop_fat.jpg");}
+img.pt-av[data-n="修女"],img.pt-av[data-n="圣女侍从"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/nun.jpg");}
+img.pt-av[data-n="审判官"],img.pt-av[data-n="审问官"],img.pt-av[data-n="异端审判官"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/inquisitor.jpg");}
+img.pt-av[data-n="士兵"],img.pt-av[data-n="卫兵"],img.pt-av[data-n="守卫"],img.pt-av[data-n="步兵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/soldier.jpg");}
+img.pt-av[data-n="男骑士"],img.pt-av[data-n="骑士"],img.pt-av[data-n="圣骑士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/knight_m.jpg");}
+img.pt-av[data-n="女骑士"],img.pt-av[data-n="圣女骑士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/knight_f.jpg");}
+img.pt-av[data-n="卫兵队长"],img.pt-av[data-n="队长"],img.pt-av[data-n="军官"],img.pt-av[data-n="老兵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/captain.jpg");}
+img.pt-av[data-n="冒险者"],img.pt-av[data-n="女冒险者"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/adventurer.jpg");}
+img.pt-av[data-n="男冒险者"],img.pt-av[data-n="青年冒险者"],img.pt-av[data-n="剑士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/adventurer_m.jpg");}
+img.pt-av[data-n="公会接待员"],img.pt-av[data-n="接待员"],img.pt-av[data-n="前台小姐"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/receptionist.jpg");}
+img.pt-av[data-n="猎人"],img.pt-av[data-n="男猎人"],img.pt-av[data-n="游侠"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/hunter.jpg");}
+img.pt-av[data-n="活泼女猎人"],img.pt-av[data-n="女猎人"],img.pt-av[data-n="女游侠"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/hunter_f.jpg");}
+img.pt-av[data-n="佣兵"],img.pt-av[data-n="女佣兵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/mercenary.jpg");}
+img.pt-av[data-n="大叔佣兵"],img.pt-av[data-n="男佣兵"],img.pt-av[data-n="老练佣兵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/mercenary_m.jpg");}
+img.pt-av[data-n="盗贼"],img.pt-av[data-n="小偷"],img.pt-av[data-n="潜行者"],img.pt-av[data-n="扒手"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/thief.jpg");}
+img.pt-av[data-n="商人"],img.pt-av[data-n="行商"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/merchant.jpg");}
+img.pt-av[data-n="富商"],img.pt-av[data-n="胖商人"],img.pt-av[data-n="大商人"],img.pt-av[data-n="商会会长"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/merchant_fat.jpg");}
+img.pt-av[data-n="黑市商人"],img.pt-av[data-n="情报贩子"],img.pt-av[data-n="线人"],img.pt-av[data-n="黑市贩子"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/blackmarket.jpg");}
+img.pt-av[data-n="酒馆老板娘"],img.pt-av[data-n="老板娘"],img.pt-av[data-n="酒馆侍女"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/tavern_maid.jpg");}
+img.pt-av[data-n="工匠"],img.pt-av[data-n="铁匠"],img.pt-av[data-n="矮人工匠"],img.pt-av[data-n="匠人"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/craftsman.jpg");}
+img.pt-av[data-n="女药剂师"],img.pt-av[data-n="药剂师"],img.pt-av[data-n="炼金术师"],img.pt-av[data-n="炼金师"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/alchemist_f.jpg");}
+img.pt-av[data-n="渔夫"],img.pt-av[data-n="水手"],img.pt-av[data-n="船夫"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/fisherman.jpg");}
+img.pt-av[data-n="学者"],img.pt-av[data-n="女学者"],img.pt-av[data-n="研究员"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/scholar.jpg");}
+img.pt-av[data-n="男法师"],img.pt-av[data-n="年轻法师"],img.pt-av[data-n="魔法师"],img.pt-av[data-n="法师"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/mage_m.jpg");}
+img.pt-av[data-n="老法师"],img.pt-av[data-n="大法师"],img.pt-av[data-n="老学者"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/mage_old.jpg");}
+img.pt-av[data-n="农民"],img.pt-av[data-n="农妇"],img.pt-av[data-n="农家少女"],img.pt-av[data-n="村姑"],img.pt-av[data-n="村民"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/farmer.jpg");}
+img.pt-av[data-n="老村长"],img.pt-av[data-n="村长"],img.pt-av[data-n="老农"],img.pt-av[data-n="老人"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/villager_old.jpg");}
+img.pt-av[data-n="街头少年"],img.pt-av[data-n="少年"],img.pt-av[data-n="小孩"],img.pt-av[data-n="报童"],img.pt-av[data-n="流浪儿"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/street_boy.jpg");}
+img.pt-av[data-n="强盗"],img.pt-av[data-n="山贼"],img.pt-av[data-n="匪徒"],img.pt-av[data-n="土匪"],img.pt-av[data-n="恶棍"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/bandit_m.jpg");}
+img.pt-av[data-n="女刺客"],img.pt-av[data-n="刺客"],img.pt-av[data-n="暗杀者"],img.pt-av[data-n="杀手"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/assassin_f.jpg");}
+img.pt-av[data-n="女精灵"],img.pt-av[data-n="精灵"],img.pt-av[data-n="精灵游侠"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/elf_f.jpg");}
+img.pt-av[data-n="兽人战士"],img.pt-av[data-n="兽人"],img.pt-av[data-n="兽人勇士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/orc_m.jpg");}
+img.pt-av[data-n="矮人矿工"],img.pt-av[data-n="矮人"],img.pt-av[data-n="矮人战士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/dwarf_m.jpg");}
+img.pt-av[data-n="小贩"],img.pt-av[data-n="街头小贩"],img.pt-av[data-n="摊贩"],img.pt-av[data-n="货郎"],img.pt-av[data-n="杂货铺老板"],img.pt-av[data-n="菜贩"],img.pt-av[data-n="水果摊主"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/peddler.jpg");}
+img.pt-av[data-n="面包师"],img.pt-av[data-n="糕点师"],img.pt-av[data-n="糕点铺老板"],img.pt-av[data-n="早餐摊主"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/baker.jpg");}
+img.pt-av[data-n="屠夫"],img.pt-av[data-n="肉铺老板"],img.pt-av[data-n="杀猪匠"],img.pt-av[data-n="鱼贩"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/butcher.jpg");}
+img.pt-av[data-n="旅店老板"],img.pt-av[data-n="旅店掌柜"],img.pt-av[data-n="客栈老板"],img.pt-av[data-n="客栈掌柜"],img.pt-av[data-n="酒馆老板"],img.pt-av[data-n="掌柜"],img.pt-av[data-n="老板"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/innkeeper.jpg");}
+img.pt-av[data-n="店小二"],img.pt-av[data-n="小二"],img.pt-av[data-n="酒馆跑堂"],img.pt-av[data-n="跑堂"],img.pt-av[data-n="服务生"],img.pt-av[data-n="侍应生"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/waiter.jpg");}
+img.pt-av[data-n="大妈"],img.pt-av[data-n="大婶"],img.pt-av[data-n="菜市场大妈"],img.pt-av[data-n="杂货摊大婶"],img.pt-av[data-n="房东太太"],img.pt-av[data-n="老板大婶"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/market_auntie.jpg");}
+img.pt-av[data-n="卖花女"],img.pt-av[data-n="花店女孩"],img.pt-av[data-n="果蔬摊少女"],img.pt-av[data-n="邻家女孩"],img.pt-av[data-n="采药少女"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/florist_girl.jpg");}
+img.pt-av[data-n="老奶奶"],img.pt-av[data-n="婆婆"],img.pt-av[data-n="老妇人"],img.pt-av[data-n="老婆婆"],img.pt-av[data-n="街角老太"],img.pt-av[data-n="老太"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/old_woman.jpg");}
+img.pt-av[data-n="马夫"],img.pt-av[data-n="车夫"],img.pt-av[data-n="脚夫"],img.pt-av[data-n="搬运工"],img.pt-av[data-n="车把式"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/coachman.jpg");}
+img.pt-av[data-n="书吏"],img.pt-av[data-n="账房"],img.pt-av[data-n="账房先生"],img.pt-av[data-n="税吏"],img.pt-av[data-n="文书"],img.pt-av[data-n="书记官"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/clerk.jpg");}
+img.pt-av[data-n="矿工"],img.pt-av[data-n="石匠"],img.pt-av[data-n="泥瓦匠"],img.pt-av[data-n="铁匠学徒"],img.pt-av[data-n="搬砖工"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/miner.jpg");}
+img.pt-av[data-n="吟游诗人"],img.pt-av[data-n="流浪乐师"],img.pt-av[data-n="街头艺人"],img.pt-av[data-n="诗人"],img.pt-av[data-n="乐师"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/bard.jpg");}
+img.pt-av[data-n="乞丐"],img.pt-av[data-n="流浪汉"],img.pt-av[data-n="醉汉"],img.pt-av[data-n="流民"],img.pt-av[data-n="拾荒者"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/beggar.jpg");}
+img.pt-av[data-n="老郎中"],img.pt-av[data-n="草药医"],img.pt-av[data-n="药铺老头"],img.pt-av[data-n="老大夫"],img.pt-av[data-n="老医师"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/apothecary_old.jpg");}
+img.pt-av[data-n="老酒保"],img.pt-av[data-n="酒保"],img.pt-av[data-n="老水手"],img.pt-av[data-n="码头老头"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/barkeep_old.jpg");}
+img.pt-av[data-n="洗衣妇"],img.pt-av[data-n="杂役少女"],img.pt-av[data-n="普通女工"],img.pt-av[data-n="洗碗妹"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/washer_girl.jpg");}
+img.pt-av[data-n="弩兵"],img.pt-av[data-n="弩手"],img.pt-av[data-n="重弩手"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/crossbowman.jpg");}
+img.pt-av[data-n="重骑士"],img.pt-av[data-n="重装骑士"],img.pt-av[data-n="铁甲骑士"],img.pt-av[data-n="板甲骑士"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/heavy_knight.jpg");}
+img.pt-av[data-n="长戟兵"],img.pt-av[data-n="戟兵"],img.pt-av[data-n="重步兵"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/halberdier.jpg");}
+img.pt-av[data-n="弓箭手"],img.pt-av[data-n="弓兵"],img.pt-av[data-n="长弓兵"],img.pt-av[data-n="军弓手"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/archer_soldier.jpg");}
+img.pt-av[data-n="农兵"],img.pt-av[data-n="征召兵"],img.pt-av[data-n="民兵"],img.pt-av[data-n="乡勇"]{content:url("https://cdn.jsdelivr.net/gh/ayunsama/iseria-avatars@d0e42a3/avatars/prof/thumb/levy_militia.jpg");}
+/* ===== 游离势力同伴 NPC（10 位，莉莉丝·诺恩沿用已有 lilith.png） ===== */
+@media (max-width: 600px) {
+[data-parchment] { padding: 14px 12px 14px !important; margin: 10px auto !important; }
+[data-parchment] .pt-body { padding: 2px 2px !important; line-height: 1.92 !important; }
+[data-parchment] .pt-scene { gap: 10px !important; padding: 10px 10px 10px 8px !important; }
+[data-parchment] .pt-scene .no { flex: 0 0 32px !important; font-size: 22px !important; }
+[data-parchment] .pt-chapter { padding: 9px 12px !important; }
+.isa-dlg { gap: 9px !important; margin: 12px 0 14px !important; }
+.isa-dlg img.pt-av { width: 48px !important; height: 48px !important; border-radius: 10px !important; }
+.isa-dlg-body { padding: 9px 12px !important; }
+}
+[data-parchment] .pt-chapter[data-ch=""] { display: none !important; }
+[data-parchment] .pt-scene[data-loc=""] { display: none !important; counter-increment: none !important; }
+body #chat .mes .mes_text .TH-render, body #chat .mes .mes_text .TH-render:has(.TH-collapse-code-block-button), body #chat .mes .mes_text .TH-render:has(iframe), body #chat .mes .mes_text iframe, body #chat .mes .mes_text .mes_iframe { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
+
+/* mobile-gpu-opt */ @media (max-width:768px){*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.parchment-container,.scroll-container{box-shadow:0 2px 6px rgba(0,0,0,.14)!important}}
+
+/* === Iseria 4.0 Location Banner & Journey Tabs === */
+.iseria-loc-banner{position:relative;margin:14px 0 18px;border-radius:10px;overflow:hidden;border:1px solid rgba(166,139,85,.55);background:linear-gradient(135deg,#2a2117,#1a140d);min-height:142px;box-shadow:0 6px 20px rgba(26,18,8,.28);display:flex;align-items:flex-end}
+.iseria-loc-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92;transition:opacity .35s ease}
+.iseria-loc-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,13,8,.08) 0%,rgba(18,13,8,.76) 100%);pointer-events:none}
+.iseria-loc-banner .ilb-cap{position:relative;z-index:2;padding:10px 14px;width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:#f5ebd6;font-family:"Noto Serif SC","Songti SC",serif}
+.iseria-loc-banner .ilb-name{font-size:15px;font-weight:700;letter-spacing:2px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.iseria-loc-banner .ilb-tag{font-size:11px;letter-spacing:1.5px;color:#e0c382;opacity:.9}
+.iseria-v4-tab-wrap{position:relative;margin:10px 0 2px;font-family:'ZhuqueFangsong','Noto Serif SC',serif}
+.iseria-v4-tab-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border:1px solid rgba(166,139,85,.55);border-radius:14px;background:rgba(42,32,20,.72);color:#e8d5a8;font-size:11.5px;letter-spacing:2px;cursor:pointer;user-select:none;transition:all .18s}
+.iseria-v4-tab-btn:hover{background:rgba(62,46,26,.9);border-color:#d4b478}
+.iseria-v4-tab-panel{display:none;margin-top:6px;padding:10px 12px;background:rgba(26,19,12,.94);border:1px solid rgba(184,149,106,.5);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.iseria-v4-tab-wrap.open .iseria-v4-tab-panel{display:block}
+.iseria-v4-tab-title{font-size:10.5px;letter-spacing:4px;color:#c9a86a;text-align:center;margin-bottom:8px;opacity:.85}
+.iseria-v4-tab-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.iseria-v4-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:1px solid rgba(212,180,120,.5);border-radius:12px;background:transparent;color:#e8d5a8;font-size:11.5px;cursor:pointer;transition:all .16s}
+.iseria-v4-chip:hover{background:rgba(212,180,120,.16);border-color:#d4b478}
+.iseria-v4-chip.now{background:linear-gradient(135deg,#d4b478,#f0d48a);color:#2a2016;font-weight:700;border-color:#f0d48a}

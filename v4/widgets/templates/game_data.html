@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游戏数据面板</title>
+    <style>
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Noto Serif SC", "SimSun", serif;
+            background: transparent;
+            padding: 10px;
+        }
+
+        /* 羊皮纸主卡片 */
+        .game-card {
+            max-width: 580px;
+            margin: 0 auto;
+            position: relative;
+            border-radius: 2px;
+            overflow: hidden;
+            background-color: #f4e8d1;
+            background-image:
+                url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noise)" opacity="0.05"/></svg>'),
+                radial-gradient(ellipse at center, transparent 0%, rgba(139, 101, 32, 0.08) 100%);
+            border: 1px solid #c2b59b;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1), inset 0 0 20px rgba(181, 152, 90, 0.1);
+            color: #3b2b18;
+        }
+
+        /* 古典双层边框 */
+        .game-card::before {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border: 1px solid rgba(139, 101, 32, 0.3);
+            pointer-events: none;
+        }
+        .game-card::after {
+            content: '';
+            position: absolute;
+            inset: 8px;
+            border: 1px dashed rgba(139, 101, 32, 0.2);
+            pointer-events: none;
+        }
+
+        /* 品阶CSS变量 */
+        .rarity-普通 { --rarity-main: #6b6357; --rarity-bg: rgba(107,99,87,0.06); --rarity-border: #a39c91; }
+        .rarity-精良 { --rarity-main: #2e5940; --rarity-bg: rgba(46,89,64,0.06); --rarity-border: #7ca88f; }
+        .rarity-稀有 { --rarity-main: #20407a; --rarity-bg: rgba(32,64,122,0.06); --rarity-border: #7290c4; }
+        .rarity-史诗 { --rarity-main: #5a3c7a; --rarity-bg: rgba(90,60,122,0.06); --rarity-border: #a68ec2; }
+        .rarity-传说 { --rarity-main: #a86b1c; --rarity-bg: rgba(168,107,28,0.06); --rarity-border: #d4a768; }
+        .rarity-神话 { --rarity-main: #8b2020; --rarity-bg: rgba(139,32,32,0.06); --rarity-border: #c46a6a; }
+        .rarity-唯一 { --rarity-main: #6b103a; --rarity-bg: rgba(107,16,58,0.06); --rarity-border: #b05c82; }
+
+        .card-crown {
+            height: 6px;
+            background: linear-gradient(90deg, transparent 0%, var(--rarity-main) 50%, transparent 100%);
+            opacity: 0.8;
+            border-bottom: 1px solid var(--rarity-border);
+        }
+
+        .card-header {
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 16px 22px 12px;
+            gap: 15px;
+            z-index: 1;
+        }
+
+        .header-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: var(--rarity-main);
+            border: 2px solid var(--rarity-border);
+            background: #fffcf5;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.05);
+            flex-shrink: 0;
+            position: relative;
+        }
+        .header-icon::after {
+            content: ''; position: absolute; inset: 2px; border: 1px dotted var(--rarity-border);
+        }
+
+        .header-info { flex: 1; }
+
+        .item-name {
+            font-family: "Cinzel", "Noto Serif SC", serif;
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--rarity-main);
+            letter-spacing: 1px;
+            text-shadow: 0 1px 0 rgba(255,255,255,0.8);
+        }
+
+        .item-sub {
+            font-size: 12px;
+            color: #7a6a50;
+            margin-top: 4px;
+            font-weight: 700;
+        }
+
+        .rarity-badge {
+            font-size: 11px;
+            padding: 4px 12px;
+            border-radius: 1px;
+            border: 1px solid var(--rarity-main);
+            color: var(--rarity-main);
+            background: var(--rarity-bg);
+            letter-spacing: 2px;
+            font-weight: 900;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 5px rgba(255,255,255,0.5);
+            position: relative;
+        }
+        .rarity-badge::before {
+            content: '✦'; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: var(--rarity-border); font-size: 10px;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            padding: 0 22px;
+            gap: 10px;
+            opacity: 0.6;
+        }
+        .divider-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--rarity-main), transparent);
+        }
+        .divider-gem {
+            width: 8px;
+            height: 8px;
+            transform: rotate(45deg);
+            background: var(--rarity-main);
+            border: 1px solid #fffcf5;
+            flex-shrink: 0;
+        }
+
+        .card-body {
+            padding: 15px 22px 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .section { margin-bottom: 14px; }
+        .section:last-child { margin-bottom: 0; }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 900;
+            color: var(--rarity-main);
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed var(--rarity-border);
+            padding-bottom: 4px;
+            display: inline-block;
+        }
+
+        .field-row {
+            display: flex;
+            align-items: baseline;
+            padding: 4px 0;
+            font-size: 13px;
+            border-bottom: 1px dotted rgba(181, 152, 90, 0.3);
+        }
+        .field-key {
+            color: #7a6a50;
+            min-width: 75px;
+            flex-shrink: 0;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .field-value {
+            color: #3b2b18;
+            font-weight: 700;
+        }
+
+        .effect-item {
+            position: relative;
+            padding: 8px 12px;
+            margin: 6px 0;
+            border-left: 3px solid var(--rarity-main);
+            background: #fffcf5;
+            border-radius: 0 2px 2px 0;
+            font-size: 12.5px;
+            color: #4a331a;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.02);
+            line-height: 1.5;
+        }
+        .effect-item.mechanic { border-left-color: #a86b1c; background: rgba(168,107,28,0.05); }
+        .effect-item.context { border-left-color: #2e5940; background: rgba(46,89,64,0.05); }
+        .effect-item.penalty { border-left-color: #8b2020; background: rgba(139,32,32,0.05); color: #6b103a; }
+
+        .card-footer {
+            padding: 12px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #5c4a3d;
+            border-top: 2px solid rgba(181, 152, 90, 0.2);
+            background: rgba(181, 152, 90, 0.05);
+            z-index: 1;
+            position: relative;
+        }
+
+        .footer-price {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            color: #8b2020;
+            font-weight: 900;
+            font-family: 'Cinzel', serif;
+            font-size: 14px;
+        }
+        .footer-weight {
+            color: #7a6a50;
+            font-weight: 700;
+        }
+
+        .card-lore {
+            padding: 10px 22px 15px;
+            font-size: 12.5px;
+            color: #6b5c47;
+            font-style: italic;
+            line-height: 1.6;
+            text-align: justify;
+            position: relative;
+            z-index: 1;
+        }
+        .card-lore::before {
+            content: '“'; font-family: 'Cinzel', serif; font-size: 24px; color: rgba(181, 152, 90, 0.4); position: absolute; left: 8px; top: 5px;
+        }
+
+        /* 任务卡特殊样式 */
+        .quest-rank {
+            font-family: "Cinzel", serif;
+            font-size: 22px;
+            font-weight: 900;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid;
+            border-radius: 2px;
+            background: #fffcf5;
+            box-shadow: 2px 2px 0 rgba(0,0,0,0.05);
+            position: relative;
+        }
+        .quest-rank::after { content: ''; position: absolute; inset: 2px; border: 1px dotted; opacity: 0.5; }
+
+        .rank-F { color: #6b6357; border-color: #a39c91; }
+        .rank-E { color: #4a5c40; border-color: #8a9c80; }
+        .rank-D { color: #2e5940; border-color: #7ca88f; }
+        .rank-C { color: #20407a; border-color: #7290c4; }
+        .rank-B { color: #5a3c7a; border-color: #a68ec2; }
+        .rank-A { color: #a86b1c; border-color: #d4a768; }
+        .rank-S { color: #8b2020; border-color: #c46a6a; }
+
+        .quest-obj {
+            display: flex;
+            align-items: flex-start;
+            padding: 6px 0;
+            gap: 10px;
+            font-size: 13px;
+        }
+        .obj-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 1px;
+            flex-shrink: 0;
+            border: 2px solid;
+            margin-top: 4px;
+            transform: rotate(45deg);
+        }
+        .obj-done { background: #2e5940; border-color: #2e5940; }
+        .obj-active { background: #fffcf5; border-color: #a86b1c; }
+        .obj-locked { background: transparent; border-color: #a39c91; opacity: 0.5; }
+
+        .obj-text { color: #3b2b18; font-weight: 700; line-height: 1.5; }
+        .obj-text.done { color: #7a6a50; text-decoration: line-through; opacity: 0.8; }
+        .obj-text.locked { color: #8a8070; font-style: italic; }
+
+        .cost-tag {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 1px;
+            background: #fffcf5;
+            border: 1px solid var(--rarity-main);
+            color: var(--rarity-main);
+            margin-right: 6px;
+            font-weight: 900;
+            box-shadow: 1px 1px 0 rgba(0,0,0,0.05);
+        }
+
+        .loading { text-align: center; padding: 30px; color: #7a6a50; font-size: 14px; font-style: italic; letter-spacing: 2px; }
+        .error { text-align: center; padding: 30px; color: #8b2020; font-size: 14px; font-weight: 900; }
+    </style>
+</head>
+<body>
+    <pre id="raw-data" style="display:none;"><!--__ISERIA_SLOT_BODY_ESC__--></pre>
+    <div id="game-panel">
+        <div class="loading">✦ 解译卷轴中... ✦</div>
+    </div>
+
+    <script>
+        function parseSimpleYaml(text) {
+            var lines = text.split('\n');
+            var result = {};
+            var currentSection = null;
+            var currentSubSection = null;
+
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i];
+                if (line.trim() === '') continue;
+
+                var indent = line.search(/\S/);
+                var content = line.trim();
+
+                if (indent === 0 && content.endsWith(':')) {
+                    result._type = content.replace(':', '');
+                    currentSection = null;
+                    currentSubSection = null;
+                    continue;
+                }
+
+                if (indent === 2 && content.indexOf(':') > 0) {
+                    var parts = content.split(':');
+                    var key = parts[0].trim();
+                    var value = parts.slice(1).join(':').trim();
+
+                    if (value === '' || value === '|') {
+                        currentSection = key;
+                        result[key] = {};
+                        currentSubSection = null;
+                    } else {
+                        result[key] = value;
+                        currentSection = null;
+                        currentSubSection = null;
+                    }
+                    continue;
+                }
+
+                if (indent === 4 && currentSection) {
+                    if (content.startsWith('- ')) {
+                        var item = content.substring(2);
+                        if (!Array.isArray(result[currentSection])) {
+                            result[currentSection] = [];
+                        }
+                        result[currentSection].push(item);
+                    } else if (content.indexOf(':') > 0) {
+                        var parts2 = content.split(':');
+                        var key2 = parts2[0].trim();
+                        var value2 = parts2.slice(1).join(':').trim();
+                        if (typeof result[currentSection] !== 'object' || Array.isArray(result[currentSection])) {
+                            result[currentSection] = {};
+                        }
+                        if (value2 === '') {
+                            currentSubSection = key2;
+                            result[currentSection][key2] = [];
+                        } else {
+                            result[currentSection][key2] = value2;
+                        }
+                    }
+                    continue;
+                }
+
+                if (indent === 6 && currentSection) {
+                    if (content.startsWith('- ')) {
+                        var item2 = content.substring(2);
+                        if (currentSubSection && result[currentSection][currentSubSection]) {
+                            result[currentSection][currentSubSection].push(item2);
+                        } else if (Array.isArray(result[currentSection])) {
+                            result[currentSection].push(item2);
+                        }
+                    } else if (content.indexOf(':') > 0) {
+                        var parts3 = content.split(':');
+                        var key3 = parts3[0].trim();
+                        var value3 = parts3.slice(1).join(':').trim();
+                        if (typeof result[currentSection] === 'object' && !Array.isArray(result[currentSection])) {
+                            result[currentSection][key3] = value3;
+                        }
+                    }
+                    continue;
+                }
+
+                if (indent >= 6 && content.startsWith('- ')) {
+                    var deepItem = content.substring(2);
+                    if (currentSection && Array.isArray(result[currentSection])) {
+                        result[currentSection].push(deepItem);
+                    } else if (currentSection && currentSubSection && result[currentSection] && Array.isArray(result[currentSection][currentSubSection])) {
+                        result[currentSection][currentSubSection].push(deepItem);
+                    }
+                }
+            }
+            return result;
+        }
+
+        /* 处理品阶映射，增加加护和权能的专属品阶 */
+        function getRarityBase(rarity) {
+            if (!rarity) return '普通';
+
+            // 命格 / 神话
+            if (rarity.indexOf('命格') >= 0 || rarity.indexOf('神话') >= 0) return '神话';
+            // 神授 / 传说
+            if (rarity.indexOf('神授') >= 0 || rarity.indexOf('传说') >= 0) return '传说';
+            // 恩赐 / 史诗 / 稀有 (恩赐按设定算较高，这里映射为稀有或史诗，用稀有色较贴合蓝光)
+            if (rarity.indexOf('史诗') >= 0) return '史诗';
+            if (rarity.indexOf('恩赐') >= 0 || rarity.indexOf('稀有') >= 0) return '稀有';
+            // 回响 / 精良
+            if (rarity.indexOf('回响') >= 0 || rarity.indexOf('精良') >= 0) return '精良';
+            // 权能 / 唯一
+            if (rarity.indexOf('权能') >= 0 || rarity.indexOf('唯一') >= 0) return '唯一';
+
+            return '普通';
+        }
+
+        function getTypeIcon(type) {
+            var icons = {
+                '技能': '✦',
+                '武器': '⚔',
+                '防具': '🛡',
+                '饰品': '◈',
+                '消耗品': '⬡',
+                '材料': '◇',
+                '任务': '📜',
+                '加护与权能': '❂',
+                '物品': '🔮'
+            };
+            return icons[type] || '◆';
+        }
+
+        function renderField(key, value) {
+            if (!value || value === '无' || value === '') return '';
+            return '<div class="field-row"><span class="field-key">' + key + '</span><span class="field-value">' + value + '</span></div>';
+        }
+
+        function renderEffects(items, cls) {
+            if (!items) return '';
+            var html = '';
+            var className = cls || '';
+            if (Array.isArray(items)) {
+                items.forEach(function(item) {
+                    if (item && item !== '无') {
+                        html += '<div class="effect-item ' + className + '">' + item + '</div>';
+                    }
+                });
+            } else if (typeof items === 'string' && items !== '无') {
+                html += '<div class="effect-item ' + className + '">' + items + '</div>';
+            }
+            return html;
+        }
+
+        function renderDivider() {
+            return '<div class="divider"><div class="divider-line"></div><div class="divider-gem"></div><div class="divider-line"></div></div>';
+        }
+
+        /* ========== 渲染加护/权能 ========== */
+        function renderBlessing(data) {
+            var rarity = getRarityBase(data['品阶'] || '回响');
+            var name = data['名称'] || '未知烙印';
+            var html = '';
+
+            html += '<div class="card-crown"></div>';
+
+            html += '<div class="card-header">';
+            html += '<div class="header-icon">❂</div>';
+            html += '<div class="header-info">';
+            html += '<div class="item-name">' + name + '</div>';
+            html += '<div class="item-sub">' + (data['类型'] || '加护') + ' · ' + (data['来源'] || '本源意志') + '</div>';
+            html += '</div>';
+            html += '<div class="rarity-badge">' + (data['品阶'] || '回响') + '</div>';
+            html += '</div>';
+
+            html += renderDivider();
+
+            html += '<div class="card-body">';
+
+            /* 效果 */
+            var effects = data['效果'];
+            if (effects && effects.length > 0) {
+                html += '<div class="section">';
+                html += '<div class="section-title">✦ 法则干涉 ✦</div>';
+                html += renderEffects(effects);
+                html += '</div>';
+            }
+
+            /* 代价 */
+            var penalties = data['代价'];
+            if (penalties && penalties.length > 0 && penalties !== '无') {
+                html += '<div class="section">';
+                html += '<div class="section-title">✦ 承载代价 ✦</div>';
+                html += renderEffects(penalties, 'penalty');
+                html += '</div>';
+            }
+
+            html += '</div>';
+
+            html += '<div class="card-footer">';
+            html += '<span class="footer-weight">状态: 已刻入灵魂</span>';
+            html += '</div>';
+
+            if (data['描述'] && data['描述'] !== '无') {
+                html += '<div class="card-lore">' + data['描述'] + '</div>';
+            }
+
+            return html;
+        }
+
+        /* ========== 渲染物品 ========== */
+        function renderItem(data) {
+            var type = '物品';
+            var rarity = getRarityBase(data['品阶'] || '普通');
+            var name = data['名称'] || '未知物品';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="header-icon">' + getTypeIcon(type) + '</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['类别'] || type) + ' · ' + (data['来源'] || '未知') + '</div></div><div class="rarity-badge">' + (data['品阶'] || '普通') + '</div></div>' + renderDivider() + '<div class="card-body">';
+
+            if (data['效果']) {
+                html += '<div class="section"><div class="section-title">✦ 物品特性 ✦</div>' + renderEffects(data['效果']) + '</div>';
+            }
+
+            html += '</div><div class="card-footer"><span class="footer-price">◈ ' + (data['价格'] || '—') + '</span>';
+            if (data['重量']) html += '<span class="footer-weight">⚖ ' + data['重量'] + '</span>';
+            if (data['堆叠']) html += '<span class="footer-weight">堆叠: ' + data['堆叠'] + '</span>';
+            html += '</div>';
+
+            if (data['描述']) html += '<div class="card-lore">' + data['描述'] + '</div>';
+            return html;
+        }
+
+        function renderEquipment(data, type) {
+            var rarity = getRarityBase(data['品阶'] || '普通');
+            var name = data['名称'] || '未知物品';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="header-icon">' + getTypeIcon(type) + '</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['类别'] || type) + ' · ' + (data['来源'] || '未知') + '</div></div><div class="rarity-badge">' + (data['品阶'] || '普通') + '</div></div>' + renderDivider() + '<div class="card-body">';
+            if (data['基础属性']) { html += '<div class="section"><div class="section-title">✦ 基础属性 ✦</div>'; Object.keys(data['基础属性']).forEach(function(k) { html += renderField(k, data['基础属性'][k]); }); html += '</div>'; }
+            if (data['装备位']) { html += '<div class="section">' + renderField('装备位', data['装备位']) + '</div>'; }
+            if (data['词条']) { html += '<div class="section"><div class="section-title">✦ 附魔铭文 ✦</div>' + renderEffects(data['词条']) + '</div>'; }
+            if (data['特殊机制']) { html += '<div class="section"><div class="section-title">✦ 特殊机制 ✦</div>' + renderEffects(data['特殊机制'], 'mechanic') + '</div>'; }
+            if (data['情境效果']) { html += '<div class="section"><div class="section-title">✦ 情境共鸣 ✦</div>' + renderEffects(data['情境效果'], 'context') + '</div>'; }
+            html += '</div><div class="card-footer"><span class="footer-price">◈ ' + (data['价格'] || '—') + '</span>';
+            if (data['重量']) html += '<span class="footer-weight">⚖ ' + data['重量'] + '</span>';
+            if (data['堆叠']) html += '<span class="footer-weight">堆叠: ' + data['堆叠'] + '</span>';
+            html += '</div>';
+            if (data['描述']) html += '<div class="card-lore">' + data['描述'] + '</div>';
+            return html;
+        }
+
+        function renderSkill(data) {
+            var name = data['名称'] || '未知技能';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="header-icon">✦</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['所属职业'] || '通用') + ' · ' + (data['类型'] || '被动') + '</div></div><div class="rarity-badge">' + (data['品阶'] || '普通级') + '</div></div>' + renderDivider() + '<div class="card-body">';
+            if (data['消耗']) { html += '<div class="section">'; Object.keys(data['消耗']).forEach(function(k) { if(data['消耗'][k] && data['消耗'][k]!=='无') html += '<span class="cost-tag">' + k + ': ' + data['消耗'][k] + '</span>'; }); if (data['持续']) html += '<span class="cost-tag">持续: ' + data['持续'] + '</span>'; html += '</div>'; }
+            if (data['解锁条件']) { html += '<div class="section"><div class="section-title">✦ 研习条件 ✦</div>'; Object.keys(data['解锁条件']).forEach(function(k) { html += renderField(k, Array.isArray(data['解锁条件'][k]) ? data['解锁条件'][k].join('、') : data['解锁条件'][k]); }); html += '</div>'; }
+            if (data['效果']) { html += '<div class="section"><div class="section-title">✦ 术式效果 ✦</div>' + renderEffects(data['效果']) + '</div>'; }
+            html += '</div>';
+            if (data['描述']) html += '<div class="card-lore">' + data['描述'] + '</div>';
+            return html;
+        }
+
+        function renderConsumable(data) {
+            var name = data['名称'] || '未知物品';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="header-icon">⬡</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['类别'] || '消耗品') + ' · ' + (data['来源'] || '未知') + '</div></div><div class="rarity-badge">' + (data['品阶'] || '普通') + '</div></div>' + renderDivider() + '<div class="card-body">';
+            if (data['使用条件']) html += '<div class="section"><span class="cost-tag">' + data['使用条件'] + '</span></div>';
+            if (data['效果']) html += '<div class="section"><div class="section-title">✦ 药理效果 ✦</div>' + renderEffects(data['效果']) + '</div>';
+            html += '</div><div class="card-footer"><span class="footer-price">◈ ' + (data['价格'] || '—') + '</span><span class="footer-weight">堆叠: ' + (data['堆叠'] || '否') + '</span></div>';
+            if (data['描述']) html += '<div class="card-lore">' + data['描述'] + '</div>';
+            return html;
+        }
+
+        function renderMaterial(data) {
+            var name = data['名称'] || '未知材料';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="header-icon">◇</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['类别'] || '材料') + ' · ' + (data['来源'] || '未知') + '</div></div><div class="rarity-badge">' + (data['品阶'] || '普通') + '</div></div>' + renderDivider() + '<div class="card-body"><div class="section">' + renderField('用途', data['用途']) + renderField('DC修正', data['DC修正']) + '</div></div><div class="card-footer"><span class="footer-price">◈ ' + (data['价格'] || '—') + '</span><span class="footer-weight">堆叠: ' + (data['堆叠'] || '是') + '</span></div>';
+            if (data['描述']) html += '<div class="card-lore">' + data['描述'] + '</div>';
+            return html;
+        }
+
+        function renderQuest(data) {
+            var rank = data['等级'] || 'D';
+            var name = data['名称'] || '未知任务';
+            var html = '<div class="card-crown"></div><div class="card-header"><div class="quest-rank rank-' + rank + '">' + rank + '</div><div class="header-info"><div class="item-name">' + name + '</div><div class="item-sub">' + (data['类别'] || '任务') + ' · ' + (data['发布方'] || '未知') + '</div></div><div class="rarity-badge" style="border-color:#a39c91;color:#6b6357;">' + (data['当前状态'] || '进行中') + '</div></div>' + renderDivider() + '<div class="card-body">';
+            if (data['报酬']) { html += '<div class="section"><div class="section-title">✦ 悬赏报酬 ✦</div>'; Object.keys(data['报酬']).forEach(function(k) { if(data['报酬'][k] && data['报酬'][k]!=='无') html += renderField(k, data['报酬'][k]); }); html += '</div>'; }
+            if (data['目标']) { html += '<div class="section"><div class="section-title">✦ 委托目标 ✦</div>'; data['目标'].forEach(function(obj) { if(typeof obj === 'string') { var statusCls = 'obj-active'; var textCls = ''; if(obj.indexOf('完成')>=0) { statusCls = 'obj-done'; textCls = 'done'; } else if(obj.indexOf('未解锁')>=0) { statusCls = 'obj-locked'; textCls = 'locked'; } html += '<div class="quest-obj"><div class="obj-dot ' + statusCls + '"></div><span class="obj-text ' + textCls + '">' + obj + '</span></div>'; } }); html += '</div>'; }
+            if (data['备注']) html += '<div class="section"><div class="section-title">✦ 委托备注 ✦</div><div class="field-row"><span class="field-value" style="color:#7a6a50;font-size:12.5px;">' + data['备注'] + '</span></div></div>';
+            html += '</div><div class="card-footer"><span class="footer-weight">编号: ' + (data['编号'] || '—') + '</span><span class="footer-weight">期限: ' + (data['期限'] || '无期限') + '</span></div>';
+            return html;
+        }
+
+        function renderCard(data) {
+            var type = data._type || '';
+            var rarity = getRarityBase(data['品阶'] || '普通');
+            var html = '';
+
+            switch(type) {
+                case '技能': html = renderSkill(data); break;
+                case '武器': html = renderEquipment(data, '武器'); break;
+                case '防具': html = renderEquipment(data, '防具'); break;
+                case '饰品': html = renderEquipment(data, '饰品'); break;
+                case '消耗品': html = renderConsumable(data); break;
+                case '材料': html = renderMaterial(data); break;
+                case '任务': html = renderQuest(data); rarity = '稀有'; break;
+                case '加护与权能': html = renderBlessing(data); break;
+                case '物品': html = renderItem(data); break;
+                default: return '<div class="error">❌ 未识别的古卷: ' + type + '</div>';
+            }
+
+            return '<div class="game-card rarity-' + rarity + '">' + html + '</div>';
+        }
+
+        function init() {
+            try {
+                var rawEl = document.getElementById('raw-data');
+                if (!rawEl) { document.getElementById('game-panel').innerHTML = '<div class="error">❌ 契约文书未找到</div>'; return; }
+                var rawText = rawEl.textContent || rawEl.innerText || '';
+                if (!rawText.trim()) { document.getElementById('game-panel').innerHTML = '<div class="error">❌ 契约文书空白</div>'; return; }
+                var data = parseSimpleYaml(rawText);
+                if (!data || !data._type) { document.getElementById('game-panel').innerHTML = '<div class="error">❌ 无法解译古卷文字</div>'; return; }
+                document.getElementById('game-panel').innerHTML = renderCard(data);
+            } catch(error) {
+                document.getElementById('game-panel').innerHTML = '<div class="error">❌ ' + error.message + '</div>';
+            }
+        }
+
+        $(function() { init(); });
+    </script>
+</body>
+</html>

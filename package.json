@@ -9,7 +9,9 @@
     "dump": "node dump_schema.ts",
     "sync": "node tavern_sync.mjs",
     "test:render": "node tools/tt_render_harness.mjs",
-    "test:render:static": "node tools/tt_render_harness.mjs --static-only"
+    "test:render:static": "node tools/tt_render_harness.mjs --static-only",
+    "build:v4": "node tools/build_card_40.mjs",
+    "test:v4": "node tools/test_v4_suite.cjs"
   },
   "browserslist": [
     "defaults and partially supports es6-module"

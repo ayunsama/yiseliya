@@ -1,0 +1,18 @@
+{
+  "id": "iseria-v4-clean-display-noise",
+  "scriptName": "清洗注释与隐蔽标记（展示层）",
+  "disabled": false,
+  "runOnEdit": true,
+  "findRegex": "/<!--(?:(?!-->)[\\s\\S])*?-->|<--(?:(?!-->)[\\s\\S])*?-->|<Memory>[\\s\\S]*?<\\/Memory>|<initvar>[\\s\\S]*?<\\/initvar>/g",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    1,
+    2
+  ],
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null,
+  "markdownOnly": true,
+  "promptOnly": false
+}

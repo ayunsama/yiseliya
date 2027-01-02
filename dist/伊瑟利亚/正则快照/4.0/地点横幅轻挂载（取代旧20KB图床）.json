@@ -1,0 +1,18 @@
+{
+  "id": "iseria-v4-location-banner",
+  "scriptName": "地点横幅轻挂载（取代旧20KB图床）",
+  "disabled": false,
+  "runOnEdit": true,
+  "findRegex": "/<location>\\s*([^<]*?)\\s*<\\/location>/g",
+  "replaceString": "\n\n<div class=\"iseria-loc-banner\" data-loc=\"$1\"></div>\n\n",
+  "trimStrings": [],
+  "placement": [
+    1,
+    2
+  ],
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null,
+  "markdownOnly": true,
+  "promptOnly": false
+}

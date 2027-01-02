@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>觉醒之卷</title>
+    <style id="style-ult">
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: transparent; display: flex; justify-content: center; align-items: flex-start; padding: 8px; font-family: "Noto Serif SC", "Source Han Serif SC", "华文中宋", "楷体", serif; font-weight: 600; overflow-x: hidden; }
+
+        .stage { width: 100%; max-width: 760px; }
+        /* ===== 羊皮纸卷轴容器 ===== */
+        .aura { position: relative; padding: 20px 16px 24px; border-radius: 6px; background: radial-gradient(circle at 18% 8%, #f8f1e0 0%, #eee1c2 55%, #ddcba4 100%); border: 1px solid #9a7f4e; box-shadow: 0 12px 30px rgba(58,44,26,.28), inset 0 0 0 1px rgba(247,240,222,.55), inset 0 0 46px rgba(107,86,56,.10); animation: auraIn .6s ease-out; overflow: hidden; }
+        @keyframes auraIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+        .aura::before { content: "❖"; position: absolute; top: 8px; right: 14px; font-size: 14px; color: rgba(138,111,69,.75); }
+        .aura::after { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; bottom: 10px; border: 1px solid rgba(138,111,69,.35); border-radius: 3px; pointer-events: none; }
+
+        .head { text-align: center; margin-bottom: 16px; }
+        .head-orn { color: #8a6f45; letter-spacing: 8px; font-size: .9em; }
+        .head-title { position: relative; display: inline-block; font-size: 1.7em; font-weight: 800; letter-spacing: 12px; color: #3a2c1a; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+        .head-title::after { content: ""; position: absolute; top: 0; left: -30%; width: 24%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); animation: headSweep 3.2s ease-in-out infinite; }
+        @keyframes headSweep { 0% { left: -30%; } 55% { left: 110%; } 100% { left: 110%; } }
+        .head-sub { font-size: .78em; color: #6b5638; letter-spacing: 2px; margin-top: 6px; }
+        .head-rule { height: 2px; margin: 12px auto 0; width: 82%; background: linear-gradient(90deg, transparent, #a03028 20%, #c9604a 50%, #a03028 80%, transparent); }
+
+        /* ===== 奥义卡 · 羊皮纸页片 ===== */
+        .ult-card { position: relative; margin: 12px 0 18px; padding: 14px 16px 16px; background: linear-gradient(180deg, #faf4e4, #f2e7cc); border: 1px solid #b09a6a; border-left: 4px solid #a03028; border-radius: 4px; box-shadow: 0 2px 10px rgba(107,86,56,.22), inset 0 0 26px rgba(107,86,56,.05); overflow: hidden; opacity: 0; }
+        .ult-card.ult-pre { animation: ultRise .7s cubic-bezier(.22,.9,.26,1) forwards; }
+        @keyframes ultRise { from { opacity: 0; transform: translateY(22px) scale(.98); } to { opacity: 1; transform: none; } }
+        .uc-glow { position: absolute; top: -40%; right: -30%; width: 70%; height: 120%; background: radial-gradient(circle, rgba(160,48,40,.09), transparent 66%); filter: blur(6px); pointer-events: none; z-index: 0; }
+        .uc-rim { position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: 4px; padding: 1px; background: linear-gradient(135deg, transparent 30%, rgba(160,48,40,.28) 50%, transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: rimSweep 4s linear infinite; }
+        @keyframes rimSweep { 0% { background-position: 300% 0; } 100% { background-position: -300% 0; } }
+
+        .tsplit { height: 1px; margin: 6px 0 8px; background: linear-gradient(90deg, transparent, rgba(138,111,69,.45), transparent); }
+
+        /* ===== 消耗徽章（SP/MP）===== */
+        .cost-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px; position: relative; z-index: 1; }
+        .cost-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 14px; border-radius: 2px; font-size: .88em; font-weight: 700; letter-spacing: 1px; border: 1px solid; }
+        .cost-chip .ck { opacity: .85; font-size: .92em; }
+        .cost-chip b { font-size: 1.1em; }
+        .cost-chip.sp { color: #6b3020; background: linear-gradient(180deg, rgba(154,74,48,.12), rgba(154,74,48,.04)); border-color: rgba(154,74,48,.45); }
+        .cost-chip.mp { color: #37456b; background: linear-gradient(180deg, rgba(74,90,138,.12), rgba(74,90,138,.04)); border-color: rgba(74,90,138,.45); }
+
+        .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; position: relative; z-index: 1; }
+        .card-title { font-size: 1.22em; font-weight: 800; letter-spacing: 2px; color: #4a3418; }
+        .holder-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .76em; color: #5a4a2e; background: rgba(138,111,69,.10); border: 1px solid rgba(138,111,69,.40); }
+        .job-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .76em; color: #4a5a3a; background: rgba(90,110,70,.10); border: 1px solid rgba(90,110,70,.40); }
+
+        .p-row { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 4px 0; font-size: .95em; }
+        .p-key { color: #8a6f45; flex-shrink: 0; letter-spacing: 1px; }
+        .p-key::after { content: "："; }
+        .p-val { color: #3a2c1a; word-break: break-word; overflow-wrap: anywhere; flex: 1 1 auto; min-width: 60%; }
+        .p-val.desc { background: linear-gradient(180deg, rgba(184,137,42,.08), rgba(184,137,42,.03)); border: 1px solid rgba(138,111,69,.30); border-radius: 3px; padding: 6px 12px; font-weight: 600; }
+        .p-val .up { color: #2e6b3a; font-weight: 800; }
+        .p-val .down { color: #a03028; font-weight: 800; }
+        /* ===== 通用小节标题条（❖ 前缀）===== */
+        .sec-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: .9em; font-weight: 800; letter-spacing: 2px; color: #6b4e1e; position: relative; z-index: 1; }
+        .sec-title::before { content: "❖"; color: #a67c1a; text-shadow: none; }
+        .sec-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(138,111,69,.4), transparent); }
+
+        /* ===== meta 小标题条（发动/代价/持续/限制）===== */
+        .sec-title.costsec { margin-top: 10px; }
+        .sec-title.costsec::after { opacity: .7; }
+        .p-val.costbody { font-weight: 600; }
+        .sec-title.costsec.pull { color: #8a6414 !important; }
+        .sec-title.costsec.pull::before { color: #a67c1a !important; text-shadow: none; }
+        .sec-title.costsec.pull::after { background: linear-gradient(90deg, rgba(166,124,26,.45), transparent) !important; }
+        .p-val.costbody.pull { background: linear-gradient(180deg, rgba(166,124,26,.10), rgba(166,124,26,.03)); border-color: rgba(166,124,26,.35); }
+        .sec-title.costsec.toll { color: #8a2e22 !important; }
+        .sec-title.costsec.toll::before { color: #a03028 !important; text-shadow: none; }
+        .sec-title.costsec.toll::after { background: linear-gradient(90deg, rgba(160,48,40,.45), transparent) !important; }
+        .p-val.costbody.toll { background: linear-gradient(180deg, rgba(160,48,40,.08), rgba(160,48,40,.02)); border-color: rgba(160,48,40,.32); color: #6b241c; }
+        .sec-title.costsec.dur { color: #3f5a66 !important; }
+        .sec-title.costsec.dur::before { color: #4a6a72 !important; text-shadow: none; }
+        .sec-title.costsec.dur::after { background: linear-gradient(90deg, rgba(74,106,114,.45), transparent) !important; }
+        .p-val.costbody.dur { background: linear-gradient(180deg, rgba(74,106,114,.08), rgba(74,106,114,.02)); border-color: rgba(74,106,114,.30); color: #33484e; }
+        .sec-title.costsec.lim { color: #5d5240 !important; }
+        .sec-title.costsec.lim::before { color: #6b5d4a !important; text-shadow: none; }
+        .sec-title.costsec.lim::after { background: linear-gradient(90deg, rgba(107,93,74,.4), transparent) !important; }
+        .p-val.costbody.lim { background: linear-gradient(180deg, rgba(107,93,74,.08), rgba(107,93,74,.02)); border-color: rgba(107,93,74,.30); color: #4a4234; }
+        /* ===== 四大职业系别 · 主色调 ===== */
+        .ult-card.sys-martial { border-left-color: #9a4a30; }
+        .ult-card.sys-martial .card-title { color: #6b3020; text-shadow: none; }
+        .sys-tag.sys-martial { color: #6b3020; background: rgba(154,74,48,.10); border-color: rgba(154,74,48,.45); }
+        .ult-card.sys-arcane { border-left-color: #4a5a8a; }
+        .ult-card.sys-arcane .card-title { color: #37456b; text-shadow: none; }
+        .sys-tag.sys-arcane { color: #37456b; background: rgba(74,90,138,.10); border-color: rgba(74,90,138,.45); }
+        .ult-card.sys-divine { border-left-color: #a67c1a; }
+        .ult-card.sys-divine .card-title { color: #7a5a10; text-shadow: none; }
+        .sys-tag.sys-divine { color: #7a5a10; background: rgba(166,124,26,.10); border-color: rgba(166,124,26,.45); }
+        .ult-card.sys-mixed { border-left-color: #8a4a6a; }
+        .ult-card.sys-mixed .card-title { color: #6b3550; text-shadow: none; }
+        .sys-tag.sys-mixed { color: #6b3550; background: rgba(138,74,106,.10); border-color: rgba(138,74,106,.45); }
+        .ult-card.sys-unknown { border-left-color: #6b5638; }
+        .sys-tag.sys-unknown { color: #4a4234; background: rgba(107,86,56,.10); border-color: rgba(107,86,56,.45); }
+        .sys-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .74em; letter-spacing: 1px; border: 1px solid; }
+
+        /* ===== 内容层级（盖过装饰层）===== */
+        .ult-card > .card-head, .ult-card > .tsplit, .ult-card > .p-row, .ult-card > .cost-row, .ult-card > .sec-title, .ult-card > .p-val { position: relative; z-index: 1; }
+
+        /* ===== 底部 ===== */
+        .foot { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; font-size: .8em; color: #6b5638; letter-spacing: 1px; }
+        .foot-orn { color: #8a6f45; }
+        .foot-seal { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: #f5ead6; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #a0402a, #6b2012 70%); box-shadow: inset 0 2px 6px rgba(255,255,255,.22), 0 2px 5px rgba(58,44,26,.4); }
+
+        /* ===== 主题切换 ===== */
+        .theme-bar { position: absolute; top: 8px; right: 12px; z-index: 9; display: flex; gap: 4px; }
+        .theme-btn { padding: 2px 9px; font-size: .72em; font-weight: 700; letter-spacing: 1px; border: 1px solid rgba(138,111,69,.55); border-radius: 999px; cursor: pointer; background: rgba(247,240,222,.9); color: #5a4a2e; transition: all .2s; }
+        .theme-btn.active { background: linear-gradient(180deg, #a03028, #6b2012); color: #f5ead6; border-color: #6b2012; box-shadow: 0 1px 4px rgba(107,86,56,.35); }
+        /* ===== 主题·皇权典金 ===== */
+        body.theme-royal .aura { background: radial-gradient(circle at 18% 8%, #f6e9c6 0%, #ead5a4 55%, #d2ba84 100%); border-color: #9a7f4e; box-shadow: 0 12px 30px rgba(58,44,26,.28), inset 0 0 0 1px rgba(255,250,235,.5), inset 0 0 46px rgba(166,124,26,.12); }
+        body.theme-royal .head-title { color: #4a3410; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+        body.theme-royal .head-sub, body.theme-royal .head-orn { color: #7a5a10; }
+        body.theme-royal .head-rule { background: linear-gradient(90deg, transparent, #8a6414 20%, #c9a227 50%, #8a6414 80%, transparent); }
+        body.theme-royal .ult-card { background: linear-gradient(180deg, #f9efce, #f0e0b2); border-color: #a0843e; border-left-color: #a67c1a; }
+        body.theme-royal .card-title { color: #5a4310; }
+        body.theme-royal .p-key { color: #8a6414; }
+        body.theme-royal .p-val { color: #4a3a1a; }
+        body.theme-royal .p-val.desc { background: linear-gradient(180deg, rgba(166,124,26,.10), rgba(166,124,26,.04)); border-color: rgba(166,124,26,.30); }
+        body.theme-royal .sec-title { color: #7a5a10; }
+        body.theme-royal .sec-title::before { color: #a67c1a; text-shadow: none; }
+        body.theme-royal .sec-title::after { background: linear-gradient(90deg, rgba(166,124,26,.4), transparent); }
+        body.theme-royal .uc-rim { background: linear-gradient(135deg, transparent 30%, rgba(166,124,26,.4) 50%, transparent 70%); }
+        body.theme-royal .uc-glow { background: radial-gradient(circle, rgba(166,124,26,.15), transparent 66%); }
+        body.theme-royal .foot { color: #7a5a10; }
+        body.theme-royal .foot-orn { color: #8a6414; }
+        body.theme-royal .theme-btn { background: rgba(246,233,198,.9); color: #6b4e1e; border-color: rgba(166,124,26,.5); }
+        body.theme-royal .theme-btn.active { background: linear-gradient(180deg, #b8902a, #8a6414); }
+
+        /* ===== 主题·圣辉象牙 ===== */
+        body.theme-holy .aura { background: radial-gradient(circle at 18% 8%, #fbf8f0 0%, #f2ecdc 55%, #e2d9c2 100%); border-color: #8f96a8; box-shadow: 0 12px 30px rgba(58,44,26,.24), inset 0 0 0 1px rgba(255,255,255,.6), inset 0 0 46px rgba(90,106,138,.08); }
+        body.theme-holy .head-title { color: #2e3648; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+        body.theme-holy .head-sub, body.theme-holy .head-orn { color: #5a6a8a; }
+        body.theme-holy .head-rule { background: linear-gradient(90deg, transparent, #5a6a8a 20%, #9ab0d4 50%, #5a6a8a 80%, transparent); }
+        body.theme-holy .ult-card { background: linear-gradient(180deg, #fcfaf3, #f2eddd); border-color: #9aa0ae; border-left-color: #5a6a8a; }
+        body.theme-holy .card-title { color: #2e3648; }
+        body.theme-holy .p-key { color: #5a6a8a; }
+        body.theme-holy .p-val { color: #2e3648; }
+        body.theme-holy .p-val.desc { background: linear-gradient(180deg, rgba(90,106,138,.08), rgba(90,106,138,.03)); border-color: rgba(90,106,138,.28); }
+        body.theme-holy .sec-title { color: #3e4a66; }
+        body.theme-holy .sec-title::before { color: #5a6a8a; text-shadow: none; }
+        body.theme-holy .sec-title::after { background: linear-gradient(90deg, rgba(90,106,138,.4), transparent); }
+        body.theme-holy .uc-rim { background: linear-gradient(135deg, transparent 30%, rgba(90,106,138,.4) 50%, transparent 70%); }
+        body.theme-holy .uc-glow { background: radial-gradient(circle, rgba(90,106,138,.16), transparent 66%); }
+        body.theme-holy .foot { color: #5a6a8a; }
+        body.theme-holy .foot-orn { color: #7a8ab0; }
+        body.theme-holy .theme-btn { background: rgba(250,247,239,.9); color: #3e4a66; border-color: rgba(90,106,138,.5); }
+        body.theme-holy .theme-btn.active { background: linear-gradient(180deg, #7a8ab0, #5a6a8a); }
+
+        .err-msg { color: #8a2e22; text-align: center; font-weight: 600; padding: 20px; letter-spacing: 2px; }
+        .raw { display: none; }
+        @media (max-width: 560px) { .aura { padding: 28px 12px 32px; } .head-title { font-size: 1.25em; letter-spacing: 7px; } .p-val { min-width: 100%; } }
+    </style>
+    <style id="style-pow">
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: transparent; display: flex; justify-content: center; align-items: flex-start; padding: 8px; font-family: "Noto Serif SC", "Source Han Serif SC", "华文中宋", "楷体", serif; font-weight: 600; overflow-x: hidden; }
+
+        .stage { width: 100%; max-width: 760px; }
+        /* ===== 羊皮纸卷轴容器 ===== */
+        .aura { position: relative; padding: 20px 16px 24px; border-radius: 6px; background: radial-gradient(circle at 18% 8%, #f8f1e0 0%, #eee1c2 55%, #ddcba4 100%); border: 1px solid #9a7f4e; box-shadow: 0 12px 30px rgba(58,44,26,.28), inset 0 0 0 1px rgba(247,240,222,.55), inset 0 0 46px rgba(107,86,56,.10); animation: auraIn .6s ease-out; }
+        @keyframes auraIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+        .aura::before { content: "❖"; position: absolute; top: 8px; right: 14px; font-size: 14px; color: rgba(138,111,69,.75); }
+        .aura::after { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; bottom: 10px; border: 1px solid rgba(138,111,69,.35); border-radius: 3px; pointer-events: none; }
+
+        /* ===== 题头 ===== */
+        .head { text-align: center; margin-bottom: 16px; }
+        .head-orn { color: #8a6f45; letter-spacing: 8px; font-size: .9em; }
+        .head-title { font-size: 1.7em; font-weight: 800; letter-spacing: 12px; color: #3a2c1a; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+        .head-sub { font-size: .78em; color: #6b5638; letter-spacing: 2px; margin-top: 6px; }
+        .head-rule { height: 2px; margin: 12px auto 0; width: 82%; background: linear-gradient(90deg, transparent, #a67c1a 20%, #d8b766 50%, #a67c1a 80%, transparent); }
+
+        /* ===== 权能卡 · 羊皮纸页片 ===== */
+        .power-card { position: relative; margin: 12px 0 18px; padding: 14px 16px 16px; background: linear-gradient(180deg, #faf4e4, #f2e7cc); border: 1px solid #b09a6a; border-left: 4px solid #a67c1a; border-radius: 4px; box-shadow: 0 2px 10px rgba(107,86,56,.22), inset 0 0 26px rgba(107,86,56,.05); overflow: hidden; opacity: 0; }
+        .power-card.power-pre { animation: powerRise .7s cubic-bezier(.22,.9,.26,1) forwards; }
+        @keyframes powerRise { from { opacity: 0; transform: translateY(22px) scale(.98); } to { opacity: 1; transform: none; } }
+        /* 装饰层：角落晕色 + 烫金外缘 */
+        .pc-glow { position: absolute; top: -40%; right: -30%; width: 70%; height: 120%; background: radial-gradient(circle, rgba(184,137,42,.10), transparent 66%); filter: blur(6px); pointer-events: none; z-index: 0; }
+        .power-card.field .pc-glow { background: radial-gradient(circle, rgba(74,106,114,.10), transparent 66%); }
+        .power-card.personal .pc-glow { background: radial-gradient(circle, rgba(166,124,26,.10), transparent 66%); }
+        .pc-rim { position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: 4px; padding: 1px; background: linear-gradient(135deg, transparent 30%, rgba(166,124,26,.30) 50%, transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: rimSweep 4s linear infinite; }
+        @keyframes rimSweep { 0% { background-position: 300% 0; } 100% { background-position: -300% 0; } }
+        .power-field-orb { position: absolute; z-index: 0; }
+
+        /* ===== 权能卡·字段区块 ===== */
+        .tsplit { height: 1px; margin: 6px 0 8px; background: linear-gradient(90deg, transparent, rgba(138,111,69,.45), transparent); }
+        .power-card.field .tsplit { background: linear-gradient(90deg, transparent, rgba(74,106,114,.45), transparent); }
+        .power-card.personal .tsplit { background: linear-gradient(90deg, transparent, rgba(166,124,26,.45), transparent); }
+
+        /* ===== meta 小标题条（发动/代价/持续/限制）· ❖ 前缀 + 墨彩标注 ===== */
+        .sec-title.costsec { margin-top: 10px; }
+        .sec-title.costsec::after { opacity: .7; }
+        .p-val.costbody { font-weight: 600; }
+        /* 发动 = 鎏金 */
+        .sec-title.costsec.pull { color: #8a6414 !important; }
+        .sec-title.costsec.pull::before { color: #a67c1a !important; text-shadow: none; }
+        .sec-title.costsec.pull::after { background: linear-gradient(90deg, rgba(166,124,26,.45), transparent) !important; }
+        .p-val.costbody.pull { background: linear-gradient(180deg, rgba(166,124,26,.10), rgba(166,124,26,.03)); border-color: rgba(166,124,26,.35); }
+        /* 代价 = 氧化深红 */
+        .sec-title.costsec.toll { color: #8a2e22 !important; }
+        .sec-title.costsec.toll::before { color: #a03028 !important; text-shadow: none; }
+        .sec-title.costsec.toll::after { background: linear-gradient(90deg, rgba(160,48,40,.45), transparent) !important; }
+        .p-val.costbody.toll { background: linear-gradient(180deg, rgba(160,48,40,.08), rgba(160,48,40,.02)); border-color: rgba(160,48,40,.32); color: #6b241c; }
+        /* 持续 = 黛青 */
+        .sec-title.costsec.dur { color: #3f5a66 !important; }
+        .sec-title.costsec.dur::before { color: #4a6a72 !important; text-shadow: none; }
+        .sec-title.costsec.dur::after { background: linear-gradient(90deg, rgba(74,106,114,.45), transparent) !important; }
+        .p-val.costbody.dur { background: linear-gradient(180deg, rgba(74,106,114,.08), rgba(74,106,114,.02)); border-color: rgba(74,106,114,.30); color: #33484e; }
+        /* 限制 = 灰褐锁边 */
+        .sec-title.costsec.lim { color: #5d5240 !important; }
+        .sec-title.costsec.lim::before { color: #6b5d4a !important; text-shadow: none; }
+        .sec-title.costsec.lim::after { background: linear-gradient(90deg, rgba(107,93,74,.4), transparent) !important; }
+        .p-val.costbody.lim { background: linear-gradient(180deg, rgba(107,93,74,.08), rgba(107,93,74,.02)); border-color: rgba(107,93,74,.30); color: #4a4234; }
+        .power-card.field { border-left-color: #4a6a72; }
+        .power-card.field .card-title { color: #33484e; text-shadow: none; }
+        .power-card.personal { border-left-color: #a67c1a; }
+        .power-card.personal .card-title { color: #6b4e1e; text-shadow: none; }
+
+        .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+        .card-title { font-size: 1.22em; font-weight: 800; letter-spacing: 2px; color: #4a3418; }
+        .type-tag { display: inline-block; padding: 2px 12px; border-radius: 2px; font-size: .78em; letter-spacing: 1px; border: 1px solid; }
+        .type-tag.field { color: #3f5a4a; background: rgba(74,106,90,.10); border-color: rgba(74,106,90,.45); }
+        .type-tag.personal { color: #7a5a1a; background: rgba(166,124,26,.10); border-color: rgba(166,124,26,.45); }
+        .holder-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .76em; color: #5a4a2e; background: rgba(138,111,69,.10); border: 1px solid rgba(138,111,69,.40); }
+        .job-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .76em; color: #4a5a3a; background: rgba(90,110,70,.10); border: 1px solid rgba(90,110,70,.40); }
+
+        .p-row { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 4px 0; font-size: .95em; }
+        .p-key { color: #8a6f45; flex-shrink: 0; letter-spacing: 1px; }
+        .p-key::after { content: "："; }
+        .p-val { color: #3a2c1a; word-break: break-word; overflow-wrap: anywhere; flex: 1 1 auto; min-width: 60%; }
+        .p-val.desc { background: linear-gradient(180deg, rgba(184,137,42,.08), rgba(184,137,42,.03)); border: 1px solid rgba(138,111,69,.30); border-radius: 3px; padding: 6px 12px; font-weight: 600; }
+        .p-val .up { color: #2e6b3a; font-weight: 800; }
+        .p-val .down { color: #a03028; font-weight: 800; }
+
+        /* ===== 领域效果专属（领域型）===== */
+        .field-box { margin-top: 8px; padding: 8px 12px; border-radius: 3px; background: linear-gradient(135deg, rgba(74,106,90,.10), rgba(74,106,90,.04)); border: 1px solid rgba(74,106,90,.35); }
+        .field-box .fb-title { color: #3f5a4a; font-size: .84em; letter-spacing: 2px; margin-bottom: 4px; }
+        .field-box .fb-body { color: #3a2c1a; font-weight: 600; }
+        /* 通用小节标题条（❖ 前缀）——描述/领域法则 统一风格 */
+        .sec-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: .9em; font-weight: 800; letter-spacing: 2px; color: #6b4e1e; position: relative; z-index: 1; }
+        .sec-title::before { content: "❖"; color: #a67c1a; text-shadow: none; }
+        .sec-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(138,111,69,.4), transparent); }
+        .power-card.field .sec-title { color: #3f5a4a; }
+        .power-card.field .sec-title::before { color: #4a6a72; text-shadow: none; }
+        .power-card.field .sec-title::after { background: linear-gradient(90deg, rgba(74,106,114,.4), transparent); }
+        .power-card.personal .sec-title { color: #6b4e1e; }
+        .power-card.personal .sec-title::before { color: #a67c1a; text-shadow: none; }
+        .power-card.personal .sec-title::after { background: linear-gradient(90deg, rgba(166,124,26,.45), transparent); }
+        body.theme-royal .sec-title { color: #7a5a10; }
+        body.theme-royal .sec-title::before { color: #a67c1a; }
+        body.theme-royal .sec-title::after { background: linear-gradient(90deg, rgba(166,124,26,.5), transparent); }
+        body.theme-holy .sec-title { color: #3e4a66; }
+        body.theme-holy .sec-title::before { color: #5a6a8a; }
+        body.theme-holy .sec-title::after { background: linear-gradient(90deg, rgba(90,106,138,.45), transparent); }
+
+        /* ===== 四大职业系别 · 主色调（作用于卡片/标题/徽章/分割线）===== */
+        /* 武技系 = 赭铁红 */
+        .power-card.sys-martial { border-left-color: #9a4a30; }
+        .power-card.sys-martial .card-title { color: #6b3020; text-shadow: none; }
+        .power-card.sys-martial .pc-glow { background: radial-gradient(circle, rgba(154,74,48,.10), transparent 66%); }
+        .power-card.sys-martial .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(154,74,48,.32) 50%, transparent 70%); }
+        .power-card.sys-martial .tsplit { background: linear-gradient(90deg, transparent, rgba(154,74,48,.45), transparent); }
+        .power-card.sys-martial .sec-title { color: #6b3020; }
+        .power-card.sys-martial .sec-title::before { color: #9a4a30; text-shadow: none; }
+        .power-card.sys-martial .sec-title::after { background: linear-gradient(90deg, rgba(154,74,48,.4), transparent); }
+        .sys-tag.sys-martial { color: #6b3020; background: rgba(154,74,48,.10); border-color: rgba(154,74,48,.45); }
+        /* 魔法系 = 黛蓝紫 */
+        .power-card.sys-arcane { border-left-color: #4a5a8a; }
+        .power-card.sys-arcane .card-title { color: #37456b; text-shadow: none; }
+        .power-card.sys-arcane .pc-glow { background: radial-gradient(circle, rgba(74,90,138,.10), transparent 66%); }
+        .power-card.sys-arcane .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(74,90,138,.34) 50%, transparent 70%); }
+        .power-card.sys-arcane .tsplit { background: linear-gradient(90deg, transparent, rgba(74,90,138,.45), transparent); }
+        .power-card.sys-arcane .sec-title { color: #37456b; }
+        .power-card.sys-arcane .sec-title::before { color: #4a5a8a; text-shadow: none; }
+        .power-card.sys-arcane .sec-title::after { background: linear-gradient(90deg, rgba(74,90,138,.4), transparent); }
+        .sys-tag.sys-arcane { color: #37456b; background: rgba(74,90,138,.10); border-color: rgba(74,90,138,.45); }
+        /* 神术系 = 鎏金 */
+        .power-card.sys-divine { border-left-color: #a67c1a; }
+        .power-card.sys-divine .card-title { color: #7a5a10; text-shadow: none; }
+        .power-card.sys-divine .pc-glow { background: radial-gradient(circle, rgba(166,124,26,.10), transparent 66%); }
+        .power-card.sys-divine .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(166,124,26,.34) 50%, transparent 70%); }
+        .power-card.sys-divine .tsplit { background: linear-gradient(90deg, transparent, rgba(166,124,26,.45), transparent); }
+        .power-card.sys-divine .sec-title { color: #7a5a10; }
+        .power-card.sys-divine .sec-title::before { color: #a67c1a; text-shadow: none; }
+        .power-card.sys-divine .sec-title::after { background: linear-gradient(90deg, rgba(166,124,26,.4), transparent); }
+        .sys-tag.sys-divine { color: #7a5a10; background: rgba(166,124,26,.10); border-color: rgba(166,124,26,.45); }
+        /* 混合系 = 紫檀 */
+        .power-card.sys-mixed { border-left-color: #8a4a6a; }
+        .power-card.sys-mixed .card-title { color: #6b3550; text-shadow: none; }
+        .power-card.sys-mixed .pc-glow { background: radial-gradient(circle, rgba(138,74,106,.10), transparent 66%); }
+        .power-card.sys-mixed .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(138,74,106,.32) 50%, transparent 70%); }
+        .power-card.sys-mixed .tsplit { background: linear-gradient(90deg, transparent, rgba(138,74,106,.45), transparent); }
+        .power-card.sys-mixed .sec-title { color: #6b3550; }
+        .power-card.sys-mixed .sec-title::before { color: #8a4a6a; text-shadow: none; }
+        .power-card.sys-mixed .sec-title::after { background: linear-gradient(90deg, rgba(138,74,106,.4), transparent); }
+        .sys-tag.sys-mixed { color: #6b3550; background: rgba(138,74,106,.10); border-color: rgba(138,74,106,.45); }
+        /* 未知系 = 中性 */
+        .power-card.sys-unknown { border-left-color: #6b5638; }
+        .sys-tag.sys-unknown { color: #4a4234; background: rgba(107,86,56,.10); border-color: rgba(107,86,56,.45); }
+        .sys-tag { display: inline-block; padding: 2px 10px; border-radius: 2px; font-size: .74em; letter-spacing: 1px; border: 1px solid; }
+
+        /* ===== 内容层级（盖过装饰层）===== */
+        .power-card > .card-head, .power-card > .tsplit, .power-card > .p-row, .power-card > .field-box, .power-card > .sec-title { position: relative; z-index: 1; }
+
+        /* ===== 题头扫光 ===== */
+        .head-title { position: relative; display: inline-block; }
+        .head-title::after { content: ""; position: absolute; top: 0; left: -30%; width: 24%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); animation: headSweep 3.2s ease-in-out infinite; }
+        @keyframes headSweep { 0% { left: -30%; } 55% { left: 110%; } 100% { left: 110%; } }
+        .aura { overflow: hidden; }
+
+        /* ===== 主题·皇权典金 · meta 适配 ===== */
+        body.theme-royal .power-card { overflow: hidden; }
+        body.theme-royal .tsplit { background: linear-gradient(90deg, transparent, rgba(166,124,26,.5), transparent); }
+        body.theme-royal .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(166,124,26,.4) 50%, transparent 70%); }
+        body.theme-royal .pc-glow { background: radial-gradient(circle, rgba(166,124,26,.15), transparent 66%); }
+        body.theme-royal .sec-title.costsec.pull { color: #7a5a10; }
+        body.theme-royal .sec-title.costsec.pull::before { color: #a67c1a; text-shadow: none; }
+        body.theme-royal .p-val.costbody.pull { background: linear-gradient(180deg, rgba(166,124,26,.12), rgba(166,124,26,.03)); border-color: rgba(166,124,26,.32); color: #5a4310; }
+        body.theme-royal .p-val.costbody.toll { background: linear-gradient(180deg, rgba(160,48,40,.14), rgba(160,48,40,.03)); border-color: rgba(160,48,40,.36); color: #6b241c; }
+        body.theme-royal .p-val.costbody.dur { background: linear-gradient(180deg, rgba(74,106,114,.14), rgba(74,106,114,.03)); border-color: rgba(74,106,114,.36); color: #33484e; }
+        body.theme-royal .p-val.costbody.lim { background: linear-gradient(180deg, rgba(107,93,74,.10), rgba(107,93,74,.02)); border-color: rgba(107,93,74,.34); color: #4a4234; }
+
+        /* ===== 主题·圣辉象牙 · meta 适配 ===== */
+        body.theme-holy .power-card { overflow: hidden; }
+        body.theme-holy .tsplit { background: linear-gradient(90deg, transparent, rgba(90,106,138,.45), transparent); }
+        body.theme-holy .pc-rim { background: linear-gradient(135deg, transparent 30%, rgba(90,106,138,.4) 50%, transparent 70%); }
+        body.theme-holy .pc-glow { background: radial-gradient(circle, rgba(90,106,138,.16), transparent 66%); }
+        body.theme-holy .sec-title.costsec.pull { color: #3e4a66; }
+        body.theme-holy .sec-title.costsec.pull::before { color: #5a6a8a; text-shadow: none; }
+        body.theme-holy .p-val.costbody.pull { background: linear-gradient(180deg, rgba(90,106,138,.12), rgba(90,106,138,.03)); border-color: rgba(90,106,138,.32); color: #2e3648; }
+        body.theme-holy .p-val.costbody.toll { background: linear-gradient(180deg, rgba(160,48,40,.14), rgba(160,48,40,.03)); border-color: rgba(160,48,40,.36); color: #6b241c; }
+        body.theme-holy .p-val.costbody.dur { background: linear-gradient(180deg, rgba(74,106,114,.14), rgba(74,106,114,.03)); border-color: rgba(74,106,114,.36); color: #33484e; }
+        body.theme-holy .p-val.costbody.lim { background: linear-gradient(180deg, rgba(107,93,74,.10), rgba(107,93,74,.02)); border-color: rgba(107,93,74,.34); color: #4a4234; }
+
+        /* ===== 底部 ===== */
+        .foot { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; font-size: .8em; color: #6b5638; letter-spacing: 1px; }
+        .foot-orn { color: #8a6f45; }
+        .foot-seal { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: #f5ead6; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #a0402a, #6b2012 70%); box-shadow: inset 0 2px 6px rgba(255,255,255,.22), 0 2px 5px rgba(58,44,26,.4); }
+
+        /* ===== 主题切换 ===== */
+        .theme-bar { position: absolute; top: 8px; right: 12px; z-index: 9; display: flex; gap: 4px; }
+        .theme-btn { padding: 2px 9px; font-size: .72em; font-weight: 700; letter-spacing: 1px; border: 1px solid rgba(138,111,69,.55); border-radius: 999px; cursor: pointer; background: rgba(247,240,222,.9); color: #5a4a2e; transition: all .2s; }
+        .theme-btn.active { background: linear-gradient(180deg, #a67c1a, #7a5a10); color: #f7f0de; border-color: #7a5a10; box-shadow: 0 1px 4px rgba(107,86,56,.35); }
+
+        /* ===== 主题·皇权典金 ===== */
+        body.theme-royal .aura { background: radial-gradient(circle at 18% 8%, #f6e9c6 0%, #ead5a4 55%, #d2ba84 100%); border-color: #9a7f4e; box-shadow: 0 12px 30px rgba(58,44,26,.28), inset 0 0 0 1px rgba(255,250,235,.5), inset 0 0 46px rgba(166,124,26,.12); }
+        body.theme-royal .head-title { color: #4a3410; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+        body.theme-royal .head-sub, body.theme-royal .head-orn { color: #7a5a10; }
+        body.theme-royal .head-rule { background: linear-gradient(90deg, transparent, #8a6414 20%, #c9a227 50%, #8a6414 80%, transparent); }
+        body.theme-royal .power-card { background: linear-gradient(180deg, #f9efce, #f0e0b2); border-color: #a0843e; border-left-color: #a67c1a; }
+        body.theme-royal .power-card.field { border-left-color: #4a6a72; }
+        body.theme-royal .power-card.field .card-title { color: #33484e; }
+        body.theme-royal .power-card.personal { border-left-color: #a67c1a; }
+        body.theme-royal .power-card.personal .card-title { color: #7a5a10; }
+        body.theme-royal .card-title { color: #5a4310; }
+        body.theme-royal .p-key { color: #8a6414; }
+        body.theme-royal .p-val { color: #4a3a1a; }
+        body.theme-royal .p-val.desc { background: linear-gradient(180deg, rgba(166,124,26,.10), rgba(166,124,26,.04)); border-color: rgba(166,124,26,.30); }
+        body.theme-royal .field-box { background: linear-gradient(135deg, rgba(74,106,90,.12), rgba(74,106,90,.05)); border-color: rgba(74,106,90,.32); }
+        body.theme-royal .foot { color: #7a5a10; }
+        body.theme-royal .foot-orn { color: #8a6414; }
+        body.theme-royal .theme-btn { background: rgba(246,233,198,.9); color: #6b4e1e; border-color: rgba(166,124,26,.5); }
+        body.theme-royal .theme-btn.active { background: linear-gradient(180deg, #b8902a, #8a6414); }
+
+        /* ===== 主题·圣辉象牙 ===== */
+        body.theme-holy .aura { background: radial-gradient(circle at 18% 8%, #fbf8f0 0%, #f2ecdc 55%, #e2d9c2 100%); border-color: #8f96a8; box-shadow: 0 12px 30px rgba(58,44,26,.24), inset 0 0 0 1px rgba(255,255,255,.6), inset 0 0 46px rgba(90,106,138,.08); }
+        body.theme-holy .head-title { color: #2e3648; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+        body.theme-holy .head-sub, body.theme-holy .head-orn { color: #5a6a8a; }
+        body.theme-holy .head-rule { background: linear-gradient(90deg, transparent, #5a6a8a 20%, #9ab0d4 50%, #5a6a8a 80%, transparent); }
+        body.theme-holy .power-card { background: linear-gradient(180deg, #fcfaf3, #f2eddd); border-color: #9aa0ae; border-left-color: #5a6a8a; }
+        body.theme-holy .power-card.field { border-left-color: #5a6a8a; }
+        body.theme-holy .power-card.field .card-title { color: #2e3648; }
+        body.theme-holy .power-card.personal { border-left-color: #a67c1a; }
+        body.theme-holy .power-card.personal .card-title { color: #7a5a10; }
+        body.theme-holy .card-title { color: #2e3648; }
+        body.theme-holy .p-key { color: #5a6a8a; }
+        body.theme-holy .p-val { color: #2e3648; }
+        body.theme-holy .p-val.desc { background: linear-gradient(180deg, rgba(90,106,138,.08), rgba(90,106,138,.03)); border-color: rgba(90,106,138,.28); }
+        body.theme-holy .field-box { background: linear-gradient(135deg, rgba(90,106,138,.12), rgba(90,106,138,.04)); border-color: rgba(90,106,138,.30); }
+        body.theme-holy .foot { color: #5a6a8a; }
+        body.theme-holy .foot-orn { color: #7a8ab0; }
+        body.theme-holy .theme-btn { background: rgba(250,247,239,.9); color: #3e4a66; border-color: rgba(90,106,138,.5); }
+        body.theme-holy .theme-btn.active { background: linear-gradient(180deg, #7a8ab0, #5a6a8a); }
+
+        .err-msg { color: #8a2e22; text-align: center; font-weight: 600; padding: 20px; letter-spacing: 2px; }
+        .raw { display: none; }
+        @media (max-width: 560px) { .aura { padding: 28px 12px 32px; } .head-title { font-size: 1.25em; letter-spacing: 7px; } .p-val { min-width: 100%; } }
+    </style>
+</head>
+<body class="theme-parch">
+    <div class="stage">
+        <div class="aura">
+            <div class="theme-bar">
+                <button class="theme-btn active" data-theme="parch">📜 羊皮原色</button>
+                <button class="theme-btn" data-theme="royal">👑 皇权典金</button>
+                <button class="theme-btn" data-theme="holy">✨ 圣辉象牙</button>
+            </div>
+            <div class="head">
+                <div class="head-orn">─ ❖ ─</div>
+                <div class="head-title" id="awakeHeadTitle">觉醒之卷</div>
+                <div class="head-sub" id="headSub"></div>
+                <div class="head-rule"></div>
+            </div>
+            <div id="ultimateContent"></div>
+            <div id="powerContent"></div>
+            <div class="foot" id="awakeFoot"></div>
+        </div>
+    </div>
+    <div id="rawKind" style="display:none;"><!--__ISERIA_SLOT_TAG__--></div>
+    <div id="rawData" style="display:none;"><!--__ISERIA_SLOT_BODY_ESC__--></div>
+    <script>
+        function runUltimate() {
+
+        // ===== 工具 =====
+        function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function firstLine(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); }
+        // ===== 职业系别识别（武技/魔法/神术/混合）=====
+        var SYS_RULES = [
+            ['mixed', ['魔剑士']],
+            ['divine', ['圣光法师', '神官', '圣殿骑士', '祭司']],
+            ['martial', ['战士', '骑士', '猎人', '斥候', '狂战士', '猎手']],
+            ['arcane', ['元素法师', '符文师', '塑能师', '死灵法师', '召唤师', '魔导技师', '德鲁伊', '邪术师', '精灵术士', '魔兽使', '魔兽师', '魔兽']]
+        ];
+        function detectSys(jobRaw) {
+            var j = String(jobRaw || '').replace(/[（(【\[].*?[)）】\]]/g, '');
+            for (var si = 0; si < SYS_RULES.length; si++) {
+                var sys = SYS_RULES[si][0], keys = SYS_RULES[si][1];
+                for (var ki = 0; ki < keys.length; ki++) {
+                    if (j.indexOf(keys[ki]) !== -1) return sys;
+                }
+            }
+            return 'unknown';
+        }
+        var SYS_LABEL = { martial: '武技系', arcane: '魔法系', divine: '神术系', mixed: '混合系', unknown: '' };
+
+        // ===== 解析 <奥义> 文本 → 数组 =====
+        function parseUltimates(text) {
+            var out = [];
+            if (!text) return out;
+            var parts = String(text).split(/<奥义>\s*/);
+            if (parts.length === 1 && String(text).trim()) parts = ['', String(text)];
+            for (var pi = 1; pi < parts.length; pi++) {
+                var chunk = parts[pi].replace(/<\/奥义>\s*/g, '');
+                var rec = {};
+                chunk.split(/\r?\n/).forEach(function (line) {
+                    line = line.trim();
+                    if (!line) return;
+                    var ci = line.search(/[:：]\s*/);
+                    if (ci <= 0) return;
+                    var k = line.slice(0, ci).trim();
+                    var v = line.slice(ci + 1).trim();
+                    if (k && v) rec[k] = v;
+                });
+                if (rec['奥义名'] || rec['描述'] || Object.keys(rec).length) out.push(rec);
+            }
+            return out;
+        }
+
+        // ===== 数值提取（消耗可能是纯数字或带文字）=====
+        function numOf(v) {
+            var m = String(v == null ? '' : v).match(/-?\d+(\.\d+)?/);
+            return m ? m[0] : '';
+        }
+
+        // ===== 键值渲染：多行合并 + 数值增量高亮 =====
+        function smartVal(v) {
+            v = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+            v = esc(v);
+            v = v.replace(/(^|[\s（(；;，,、])([+-]\s*\d+)(?=$|[\s）)；;，,、])/g, function (m, pre, num) {
+                return pre + '<span class="' + (/^-\s*/.test(num) ? 'down' : 'up') + '">' + esc(num) + '</span>';
+            });
+            return v;
+        }
+
+        // ===== 题头副标题（日期 · 地点）=====
+        function buildHeadSub() {
+            try {
+                var stat = null;
+                if (typeof Mvu !== 'undefined' && Mvu.getMvuData) stat = (Mvu.getMvuData({ type: 'message', message_id: 'latest' }) || {}).stat_data;
+                var w = (stat && stat.世界) || {};
+                var parts = [];
+                if (w.日期) parts.push(String(w.日期));
+                var loc = w.当前地点 || w.当前位置;
+                if (loc) parts.push(String(loc));
+                return parts.join(' · ') || '史诗级 · 自悟大招';
+            } catch (e) { return '史诗级 · 自悟大招'; }
+        }
+        // ===== 渲染 =====
+        function renderUltimates(text) {
+            var list = parseUltimates(text);
+            if (!list.length) return '<div class="err-msg">※ 尚未有史诗级奥义显现 ※</div>';
+            var html = '';
+            list.forEach(function (rec, idx) {
+                var name = rec['奥义名'] || rec['名称'] || '无名奥义';
+                var holder = rec['持有者'] || rec['拥有者'] || '';
+                var job = rec['来源职业'] || rec['职业'] || '';
+                var sys = detectSys(job);
+                var css = 'ult-card sys-' + sys + ' ult-pre';
+                var delay = Math.min(idx * 0.16, 0.8).toFixed(2) + 's';
+                var sysTag = SYS_LABEL[sys] ? '<span class="sys-tag sys-' + sys + '">◈ ' + SYS_LABEL[sys] + '</span>' : '';
+                html += '<div class="' + css + '" style="animation-delay:' + delay + '"><div class="uc-glow"></div><div class="uc-rim"></div>';
+                html += '<div class="card-head"><span class="card-title">' + esc(name) + '</span>' + sysTag;
+                if (holder) html += '<span class="holder-tag">👤 ' + esc(firstLine(holder)) + '</span>';
+                if (job) html += '<span class="job-tag">🎖 ' + esc(firstLine(job)) + '</span>';
+                html += '</div>';
+                // 消耗徽章 SP / MP（0 或空值不展示，无魔力回路时 MP 常为 0）
+                var sp = numOf(rec['消耗SP']), mp = numOf(rec['消耗MP']);
+                if ((sp && sp !== '0') || (mp && mp !== '0')) {
+                    html += '<div class="cost-row">';
+                    if (sp && sp !== '0') html += '<span class="cost-chip sp">🔥 <span class="ck">SP消耗</span><b>' + esc(sp) + '</b></span>';
+                    if (mp && mp !== '0') html += '<span class="cost-chip mp">💠 <span class="ck">MP消耗</span><b>' + esc(mp) + '</b></span>';
+                    html += '</div>';
+                }
+                html += '<div class="tsplit"></div>';
+                var desc = rec['描述'] || rec['效果'] || '';
+                if (desc) html += '<div class="sec-title">描述</div><div class="p-val desc">' + smartVal(desc) + '</div>';
+                var META = {
+                    '发动': { cls: 'sec-title costsec pull', body: 'p-val desc costbody pull', tag: '发动' },
+                    '代价': { cls: 'sec-title costsec toll', body: 'p-val desc costbody toll', tag: '代价' },
+                    '持续时间': { cls: 'sec-title costsec dur', body: 'p-val desc costbody dur', tag: '持续时间' },
+                    '限制': { cls: 'sec-title costsec lim', body: 'p-val desc costbody lim', tag: '限制' }
+                };
+                ['发动', '代价', '持续时间', '限制'].forEach(function (k) {
+                    var v = rec[k] || '';
+                    if (!v) return;
+                    var m = META[k];
+                    html += '<div class="' + m.cls + '">' + esc(m.tag) + '</div><div class="' + m.body + '">' + smartVal(v) + '</div>';
+                });
+                html += '</div>';
+            });
+            return html;
+        }
+
+        // ===== 演示数据 =====
+        var DEMO_TEXT = '<奥义>\n  奥义名: 煌星一斩\n  持有者: 主角\n  来源职业: 战士\n  消耗SP: 50\n  消耗MP: 0\n  描述: 将全部战意凝于剑尖，斩出横贯战场的星辉剑光，对单体目标造成毁灭性真实伤害。\n  发动: 每场战斗限1次，需消耗SP 50\n  代价: 释放后陷入1轮「力竭」状态，攻防减半\n</奥义>\n<奥义>\n  奥义名: 苍炎绝唱\n  持有者: 伊利亚·艾尔诺尔\n  来源职业: 元素法师\n  消耗SP: 20\n  消耗MP: 60\n  描述: 吟唱禁忌的苍蓝咏叹，唤起苍炎漩涡灼烧全场，持续灼烧并削减敌方MP。\n  发动: 每场战斗限1次，需消耗MP 60\n  代价: 吟唱期间无法移动，结束后魔力回路过载\n</奥义>\n';
+
+        // ===== 读取注入数据（裸标签 / 实体转义兼容）=====
+        function readRawText() {
+            var el = document.getElementById('rawData');
+            if (!el) return '';
+            var h = (el.innerHTML || '').trim();
+            if (!h) return '';
+            if (h.indexOf('&lt;') !== -1) {
+                var t = (el.innerText || h).trim();
+                return t || h;
+            }
+            return h;
+        }
+
+        // ===== 主题切换 =====
+        var LEGACY_THEME = { violet: 'parch', ember: 'parch', azure: 'holy', gold: 'royal' };
+        function applyTheme(theme) {
+            theme = LEGACY_THEME[theme] || theme || 'parch';
+            document.body.className = 'theme-' + theme;
+            document.querySelectorAll('.theme-btn').forEach(function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-theme') === theme);
+            });
+        }
+        function init() {
+            try {
+                var savedTheme = 'parch';
+                try { savedTheme = localStorage.getItem('isuria_ult_theme') || 'parch'; } catch (e) {}
+                applyTheme(savedTheme);
+                document.getElementById('headSub').textContent = buildHeadSub();
+                var raw = readRawText();
+                // 判断占位符必须用 \x242（运行时即 美元符+1），若写成字面量会被酒馆正则当捕获组替换
+                if (!raw || raw === '\x242') {
+                    if (location.hash === '#demo') raw = DEMO_TEXT;
+                    else { document.getElementById('ultimateContent').innerHTML = '<div style="text-align:center; color:#8a6f45; font-weight:600; letter-spacing:3px; padding:30px 0;">─ 奥义尚未显现 ─</div>'; return; }
+                }
+                document.getElementById('ultimateContent').innerHTML = renderUltimates(raw);
+            } catch (e) {
+                document.getElementById('ultimateContent').innerHTML = '<div class="err-msg">※ 奥义之卷破损，无法解读 ※</div>';
+            }
+        }
+        document.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('.theme-btn') : null;
+            if (!btn) return;
+            var theme = btn.getAttribute('data-theme');
+            try { localStorage.setItem('isuria_ult_theme', theme); } catch (e) {}
+            applyTheme(theme);
+        });
+        init();
+        }
+        function runPower() {
+
+        // ===== 工具 =====
+        function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function firstLine(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); }
+        // ===== 职业系别识别（武技/魔法/神术/混合）=====
+        // 按"基础职业名"归属；用包含匹配 + 优先级，避免 圣光法师/圣殿骑士/魔剑士 被误判
+        var SYS_RULES = [
+            // 混合系（优先，避免被误判为武技/魔法）
+            ['mixed', ['魔剑士']],
+            // 神术系（含"法师/骑士/神官/祭司"的高优先级，避免被武技/"法师"吸走）
+            ['divine', ['圣光法师', '神官', '圣殿骑士', '祭司']],
+            // 武技系
+            ['martial', ['战士', '骑士', '猎人', '斥候', '狂战士', '猎手']],
+            // 魔法系
+            ['arcane', ['元素法师', '符文师', '塑能师', '死灵法师', '召唤师', '魔导技师', '德鲁伊', '邪术师', '精灵术士', '魔兽使', '魔兽师', '魔兽']]
+        ];
+        function detectSys(jobRaw) {
+            var j = String(jobRaw || '').replace(/[（(【\[].*?[)）】\]]/g, ''); // 去括号后缀（Lv.17 / 火 / 乌尔坎）
+            for (var si = 0; si < SYS_RULES.length; si++) {
+                var sys = SYS_RULES[si][0], keys = SYS_RULES[si][1];
+                for (var ki = 0; ki < keys.length; ki++) {
+                    if (j.indexOf(keys[ki]) !== -1) return sys;
+                }
+            }
+            return 'unknown';
+        }
+        var SYS_LABEL = { martial: '武技系', arcane: '魔法系', divine: '神术系', mixed: '混合系', unknown: '' };
+        function detectSysLabel(jobRaw) {
+            var s = detectSys(jobRaw);
+            return SYS_LABEL[s] || '';
+        }
+
+        // ===== 解析 <权能> 文本 → 数组 =====
+        // 每条含：权能名/持有者/类型/来源职业/描述/领域效果/发动/代价
+        function parsePowers(text) {
+            var out = [];
+            if (!text) return out;
+            var parts = String(text).split(/<权能>\s*/);
+            if (parts.length === 1 && String(text).trim()) parts = ['', String(text)];
+            for (var pi = 1; pi < parts.length; pi++) {
+                var chunk = parts[pi].replace(/<\/权能>\s*/g, '');
+                // 提取键值行（键: 值）
+                var rec = {};
+                chunk.split(/\r?\n/).forEach(function (line) {
+                    line = line.trim();
+                    if (!line) return;
+                    var ci = line.search(/[:：]\s*/);
+                    if (ci <= 0) return;
+                    var k = line.slice(0, ci).trim();
+                    var v = line.slice(ci + 1).trim();
+                    if (k && v) rec[k] = v;
+                });
+                if (rec['权能名'] || rec['描述'] || Object.keys(rec).length) out.push(rec);
+            }
+            return out;
+        }
+
+        // ===== 键值渲染：领域效果/描述多行合并 =====
+        function smartVal(v) {
+            v = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+            v = esc(v);
+            // 数值增量 +N / -N 高亮
+            v = v.replace(/(^|[\s（(；;，,、])([+-]\s*\d+)(?=$|[\s）)；;，,、])/g, function (m, pre, num) {
+                return pre + '<span class="' + (/^-\s*/.test(num) ? 'down' : 'up') + '">' + esc(num) + '</span>';
+            });
+            return v;
+        }
+
+        // ===== 渲染 =====
+        function buildHeadSub() {
+            try {
+                var stat = null;
+                if (typeof Mvu !== 'undefined' && Mvu.getMvuData) stat = (Mvu.getMvuData({ type: 'message', message_id: 'latest' }) || {}).stat_data;
+                var w = (stat && stat.世界) || {};
+                var parts = [];
+                if (w.日期) parts.push(String(w.日期));
+                var loc = w.当前地点 || w.当前位置;
+                if (loc) parts.push(String(loc));
+                return parts.join(' · ') || '传说级 · 自悟之力';
+            } catch (e) { return '传说级 · 自悟之力'; }
+        }
+        function renderPowers(text) {
+            var list = parsePowers(text);
+            if (!list.length) return '<div class="err-msg">※ 尚未有传说级权能显现 ※</div>';
+            var html = '';
+            list.forEach(function (rec, idx) {
+                var name = rec['权能名'] || rec['名称'] || '无名权能';
+                var holder = rec['持有者'] || rec['拥有者'] || '';
+                var type = rec['类型'] || rec['权能类型'] || '';
+                var isField = /领域/.test(type);
+                var job = rec['来源职业'] || rec['职业'] || '';
+                var sys = detectSys(job);
+                var css = 'power-card ' + (isField ? 'field' : 'personal') + ' sys-' + sys + ' power-pre';
+                var delay = Math.min(idx * 0.16, 0.8).toFixed(2) + 's';
+                var sysTag = SYS_LABEL[sys] ? '<span class="sys-tag sys-' + sys + '">◈ ' + SYS_LABEL[sys] + '</span>' : '';
+                var typeTag = '<span class="type-tag ' + (isField ? 'field' : 'personal') + '">' + (isField ? '◎ 领域型' : '✦ 个体能力') + '</span>';
+                html += '<div class="' + css + '" style="animation-delay:' + delay + '"><div class="pc-glow"></div><div class="pc-rim"></div>';
+                html += '<div class="card-head"><span class="card-title">' + esc(name) + '</span>' + typeTag + sysTag;
+                if (holder) html += '<span class="holder-tag">👤 ' + esc(firstLine(holder)) + '</span>';
+                if (job) html += '<span class="job-tag">🎖 ' + esc(firstLine(job)) + '</span>';
+                html += '</div><div class="tsplit"></div>';
+                // 描述（◈ 小标题条）
+                var desc = rec['描述'] || rec['效果'] || '';
+                if (desc) html += '<div class="sec-title">描述</div><div class="p-val desc">' + smartVal(desc) + '</div>';
+                // 领域效果（领域型专属，◈ 小标题条）
+                var fb = rec['领域效果'] || rec['领域'] || '';
+                if (fb) html += '<div class="sec-title">领域法则</div><div class="field-box"><div class="fb-body">' + smartVal(fb) + '</div></div>';
+                // 发动 / 代价 / 持续时间 / 限制 → ◈ 前缀花纹标题条 + 彩色标注
+                var META = {
+                    '发动': { cls: 'sec-title costsec pull', body: 'p-val desc costbody pull', tag: '发动' },
+                    '代价': { cls: 'sec-title costsec toll', body: 'p-val desc costbody toll', tag: '代价' },
+                    '持续时间': { cls: 'sec-title costsec dur', body: 'p-val desc costbody dur', tag: '持续时间' },
+                    '限制': { cls: 'sec-title costsec lim', body: 'p-val desc costbody lim', tag: '限制' }
+                };
+                ['发动', '代价', '持续时间', '限制'].forEach(function (k) {
+                    var v = rec[k] || '';
+                    if (!v) return;
+                    var m = META[k] || { cls: 'sec-title costsec', body: 'p-val desc costbody', tag: k };
+                    html += '<div class="' + m.cls + '">' + esc(m.tag) + '</div><div class="' + m.body + '">' + smartVal(v) + '</div>';
+                });
+                html += '</div>';
+            });
+            return html;
+        }
+
+        // ===== 演示数据 =====
+        var DEMO_TEXT = '<权能>\n  权能名: 万象真理·贤者领域\n  持有者: 伊利亚·艾尔诺尔\n  类型: 领域\n  来源职业: 元素法师\n  描述: 以自身为中心展开半径50尺的贤者领域，领域内敌方所有增益状态被强制中止，并暴露法则级弱点，友方施法消耗减半、法术穿透+3。\n  领域效果: 敌方增益失效 / 友方施法减半 / 法则弱点暴露\n  发动: 每场战斗限1次，需消耗全部MP上限的30%\n  代价: 结束后进入魔力枯竭状态，且每次全力展开生理年龄跃升五年\n  持续时间: 5轮\n</权能>\n<权能>\n  权能名: 勇者权能·不屈\n  持有者: 主角\n  类型: 个体能力\n  来源职业: 骑士\n  描述: 每日1次HP归零时自动恢复至50%最大HP，并获得1轮完全无敌与额外完整回合，是濒死之际逆转战局的绝境之力。\n  发动: 自动触发，无需消耗\n  代价: 每次触发后24小时内体力恢复减半\n</权能>\n';
+
+        // ===== 读取注入数据（裸标签 / 实体转义兼容）=====
+        function readRawText() {
+            var el = document.getElementById('rawData');
+            if (!el) return '';
+            var h = (el.innerHTML || '').trim();
+            if (!h) return '';
+            if (h.indexOf('&lt;') !== -1) {
+                var t = (el.innerText || h).trim();
+                return t || h;
+            }
+            return h;
+        }
+
+        // ===== 主题切换 =====
+        var LEGACY_THEME = { violet: 'parch', ember: 'parch', azure: 'holy', gold: 'royal' };
+        function applyTheme(theme) {
+            theme = LEGACY_THEME[theme] || theme || 'parch';
+            document.body.className = 'theme-' + theme;
+            document.querySelectorAll('.theme-btn').forEach(function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-theme') === theme);
+            });
+        }
+        function init() {
+            try {
+                var savedTheme = 'parch';
+                try { savedTheme = localStorage.getItem('isuria_power_theme') || 'parch'; } catch (e) {}
+                applyTheme(savedTheme);
+                document.getElementById('headSub').textContent = buildHeadSub();
+                var raw = readRawText();
+                // 判断占位符必须用 \x242（运行时即 美元符+1），若写成字面量会被酒馆正则当捕获组替换
+                if (!raw || raw === '\x242') {
+                    if (location.hash === '#demo') raw = DEMO_TEXT;
+                    else { document.getElementById('powerContent').innerHTML = '<div style="text-align:center; color:#8a6f45; font-weight:600; letter-spacing:3px; padding:30px 0;">─ 权能尚未显现 ─</div>'; return; }
+                }
+                document.getElementById('powerContent').innerHTML = renderPowers(raw);
+            } catch (e) {
+                document.getElementById('powerContent').innerHTML = '<div class="err-msg">※ 权能之卷破损，无法解读 ※</div>';
+            }
+        }
+        document.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('.theme-btn') : null;
+            if (!btn) return;
+            var theme = btn.getAttribute('data-theme');
+            try { localStorage.setItem('isuria_power_theme', theme); } catch (e) {}
+            applyTheme(theme);
+        });
+        init();
+        }
+        function bootAwake() {
+            var kind = ((document.getElementById('rawKind') || {}).textContent || '').trim();
+            var isUlt = (kind === '奥义');
+            var dropStyle = document.getElementById(isUlt ? 'style-pow' : 'style-ult');
+            if (dropStyle) dropStyle.remove();
+            var titleEl = document.getElementById('awakeHeadTitle');
+            var subEl = document.getElementById('headSub');
+            var footEl = document.getElementById('awakeFoot');
+            var ultBox = document.getElementById('ultimateContent');
+            var powBox = document.getElementById('powerContent');
+            if (isUlt) {
+                document.title = '奥义觉醒';
+                if (titleEl) titleEl.textContent = '奥义觉醒';
+                if (subEl) subEl.textContent = '史诗级 · 自悟大招';
+                if (footEl) footEl.innerHTML = '<span class="foot-orn">─ ❖ ─</span><span>奥义之卷 · 燃心刻印</span><span class="foot-orn">─ ❖ ─</span><span class="foot-seal">奥</span>';
+                if (powBox) powBox.remove();
+                runUltimate();
+            } else {
+                document.title = '权能觉醒';
+                if (titleEl) titleEl.textContent = '权能觉醒';
+                if (subEl) subEl.textContent = '传说级 · 自悟之力';
+                if (footEl) footEl.innerHTML = '<span class="foot-orn">─ ❖ ─</span><span>权能之卷 · 本源刻印</span><span class="foot-orn">─ ❖ ─</span><span class="foot-seal">权</span>';
+                if (ultBox) ultBox.remove();
+                runPower();
+            }
+        }
+        if (typeof $ !== 'undefined' && $.fn) { $(function () { bootAwake(); }); }
+        else if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', bootAwake); }
+        else { bootAwake(); }
+    </script>
+</body>
+</html>

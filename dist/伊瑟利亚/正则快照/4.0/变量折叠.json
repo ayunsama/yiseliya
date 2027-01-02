@@ -1,0 +1,20 @@
+{
+  "id": "1326c883-5f00-46d3-8660-a5ce3668b75c",
+  "scriptName": "变量折叠",
+  "disabled": false,
+  "runOnEdit": true,
+  "findRegex": "/<UpdateVariable>([\\s\\S]*?)<\\/UpdateVariable>/gm",
+  "replaceString": "<details style=\"font-family:Georgia,Noto Serif SC,Microsoft YaHei,serif;width:100%;max-width:750px;margin:8px auto;background:#f4ebd8;border:2px solid #8b6b4a;border-radius:8px;color:#4a3623;box-sizing:border-box;overflow:hidden;\"><summary style=\"padding:10px 16px;cursor:pointer;font-size:13.5px;font-weight:bold;color:#6b2e2e;background:linear-gradient(135deg,rgba(139,107,74,.14),rgba(139,107,74,.04));list-style:none;display:flex;justify-content:space-between;align-items:center;\"><span>📜 世界状态更新</span><span style=\"font-size:12px;color:#8b6b4a;\">点击展开</span></summary><div style=\"margin:0;padding:12px 16px;max-height:280px;overflow:auto;background:rgba(255,250,240,.65);font-family:Consolas,Monaco,monospace;font-size:11px;line-height:1.45;color:#4a3623;white-space:pre-wrap;word-break:break-word;border-top:1px solid rgba(139,107,74,.35);\">$1</div></details>",
+  "trimStrings": [
+    "<",
+    ">"
+  ],
+  "placement": [
+    2
+  ],
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null,
+  "markdownOnly": true,
+  "promptOnly": false
+}
