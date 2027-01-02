@@ -510,9 +510,11 @@ ulkan:{name:'乌尔坎新大陆', meta:'殖民地/原始人/蜥蜴种帝国 · �
 
     let ecoOff = null;
     let resizeObs = null;
+    let dockOff = null;
     const mod = core.modules.register('map-40', () => {
       if (ecoOff) { try { ecoOff(); } catch (_e) {} ecoOff = null; }
       if (resizeObs) { try { resizeObs.disconnect(); } catch (_e) {} resizeObs = null; }
+      if (dockOff) { try { dockOff(); } catch (_e) {} dockOff = null; }
     });
 
     const styleEl = pdoc.createElement('style');
@@ -521,13 +523,16 @@ ulkan:{name:'乌尔坎新大陆', meta:'殖民地/原始人/蜥蜴种帝国 · �
     (pdoc.head || pdoc.documentElement).appendChild(styleEl);
     mod.trackEl(styleEl);
 
-    const fab = pdoc.createElement('button');
-    fab.id = 'isx4-fab';
-    fab.type = 'button';
-    fab.title = '打开伊瑟利亚 4.0 四级舆图';
-    fab.textContent = '🗺';
-    pdoc.body.appendChild(fab);
-    mod.trackEl(fab);
+    let fab = null;
+    if (!(core.dock && typeof core.dock.registerButton === 'function')) {
+      fab = pdoc.createElement('button');
+      fab.id = 'isx4-fab';
+      fab.type = 'button';
+      fab.title = '打开伊瑟利亚 4.0 四级舆图';
+      fab.textContent = '🗺';
+      pdoc.body.appendChild(fab);
+      mod.trackEl(fab);
+    }
 
     const overlay = pdoc.createElement('div');
     overlay.id = 'isx4-overlay';
@@ -893,14 +898,26 @@ ulkan:{name:'乌尔坎新大陆', meta:'殖民地/原始人/蜥蜴种帝国 · �
     function openMap() {
       state.open = true;
       overlay.style.display = 'flex';
+      if (core.dock) core.dock.setActive('map-40', true);
       locatePlayer();
     }
     function closeMap() {
       state.open = false;
       overlay.style.display = 'none';
+      if (core.dock) core.dock.setActive('map-40', false);
     }
 
-    fab.addEventListener('click', () => (state.open ? closeMap() : openMap()));
+    if (fab) {
+      fab.addEventListener('click', () => (state.open ? closeMap() : openMap()));
+    } else if (core.dock && typeof core.dock.registerButton === 'function') {
+      dockOff = core.dock.registerButton({
+        id: 'map-40',
+        icon: '🗺',
+        label: '四级交互舆图',
+        order: 10,
+        onClick: () => (state.open ? closeMap() : openMap()),
+      });
+    }
     closeBtn.addEventListener('click', closeMap);
     locateBtn.addEventListener('click', locatePlayer);
     backBtn.addEventListener('click', () => {

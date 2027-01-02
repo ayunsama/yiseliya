@@ -634,6 +634,269 @@ function loadCoreInSandbox(extraGlobals = {}) {
     assert.ok(fs.existsSync(uiSub), 'm5 failed: submaps-data.js missing in iseria-ui/v4/data/');
   });
 
+  await test('Phase 5: DLC & 23-Chapter Controller (P56-C1/C2/M3/m2: id=288 EJS jump, prequel default-off, 7 dynamic Core migrations)', async () => {
+    const card40 = JSON.parse(fs.readFileSync(CARD_40_PATH, 'utf8'));
+    const dlcMod = require(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-dlc-chapter-ctrl.js'));
+
+    // Clone real 4.0 worldbook entries for live mutation testing
+    const wb = JSON.parse(JSON.stringify(card40.data.character_book.entries));
+    const initState = dlcMod.inspectEntriesState(wb);
+    for (const def of dlcMod.DLC_DEFS) {
+      assert.ok(initState.dlcStates[def.id].totalEntries > 0, 'DLC matched 0 entries: ' + def.id);
+    }
+    assert.strictEqual(dlcMod.MAIN_CHAPTERS.length, 23);
+
+    // P56-C2: Fresh 4.0 card MUST have prequel880 default-OFF (all 14 prequel entries + 4 prequel gods disabled)
+    assert.strictEqual(initState.dlcStates.prequel880.active, false, 'P56-C2 failed: prequel880 must default to inactive');
+    assert.strictEqual(initState.dlcStates.prequel880.totalEntries, 14, 'P56-C2 failed: prequel880 must cover 6 chars + 4 [DLC] + 4 gods = 14 entries');
+    assert.strictEqual(initState.dlcStates.prequel880.enabledEntries, 0, 'P56-C2 failed: zero prequel entries should be enabled by default');
+
+    // P56-m2: Enabling prequel880 when apocalypse_if is already OFF must report empty conflictsOff
+    const rPq = dlcMod.applyDlcToggleToEntries(wb, 'prequel880', true);
+    assert.strictEqual(rPq.ok, true);
+    assert.deepStrictEqual(rPq.conflictsOff, [], 'P56-m2 failed: conflictsOff should be empty when conflict was already inactive');
+    assert.strictEqual(dlcMod.inspectEntriesState(wb).dlcStates.prequel880.active, true);
+
+    // Enabling apocalypse_if when prequel880 IS active must auto-close prequel880 and report it
+    const rIf = dlcMod.applyDlcToggleToEntries(wb, 'apocalypse_if', true);
+    assert.strictEqual(rIf.ok, true);
+    assert.deepStrictEqual(rIf.conflictsOff, ['prequel880']);
+    const afterIf = dlcMod.inspectEntriesState(wb);
+    assert.strictEqual(afterIf.dlcStates.apocalypse_if.active, true);
+    assert.strictEqual(afterIf.dlcStates.prequel880.active, false);
+
+    // P56-C1: Mounting any chapter keeps ALL 23 chapter WB entries enabled=false & constant=false (single-load via id=288 getwi)
+    const rCh16 = dlcMod.applyMainChapterToEntries(wb, true, 16);
+    assert.strictEqual(rCh16.ok, true);
+    assert.strictEqual(rCh16.chapter.label, '第十六章');
+    for (const ch of dlcMod.MAIN_CHAPTERS) {
+      const e = wb.find((x) => (x.comment || x.name) === ch.key);
+      assert.strictEqual(e.enabled, false, `P56-C1 failed: ${ch.key} must stay enabled=false for id=288 getwi`);
+      assert.strictEqual(e.constant, false, `P56-C1 failed: ${ch.key} must stay constant=false`);
+    }
+
+    // Helper: async EJS evaluator for id=288 主线任务管理器 (supports await getwi)
+    async function evalAsyncEjs288(tpl, statData) {
+      const loaded = [];
+      const src = String(tpl || '').replace(/^@@preprocessing\r?\n/, '');
+      let code = 'var __buf = ""; function print(s){ if (s != null) __buf += String(s); }\n';
+      const re = /<%(=|-)?([\s\S]*?)%>/g;
+      let last = 0, m;
+      while ((m = re.exec(src))) {
+        if (m.index > last) code += '__buf += ' + JSON.stringify(src.slice(last, m.index)) + ';\n';
+        if (m[1]) code += 'print(' + m[2] + ');\n';
+        else code += m[2] + '\n';
+        last = re.lastIndex;
+      }
+      if (last < src.length) code += '__buf += ' + JSON.stringify(src.slice(last)) + ';\n';
+      code += 'return __buf;';
+      function getvar(pathStr, opts) {
+        const def = opts && Object.prototype.hasOwnProperty.call(opts, 'defaults') ? opts.defaults : undefined;
+        const p = String(pathStr || '').replace(/^stat_data\./, '');
+        let cur = statData;
+        for (const k of p.split('.')) {
+          if (cur == null || typeof cur !== 'object') return def;
+          cur = cur[k];
+        }
+        return cur === undefined ? def : cur;
+      }
+      async function getwi(name) { loaded.push(name); return '[LOADED:' + name + ']'; }
+      const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+      const out = await new AsyncFn('stat_data', 'getvar', 'getwi', 'isFloorZero', code)(statData, getvar, getwi, false);
+      return { out, loaded };
+    }
+
+    const e288 = card40.data.character_book.entries.find((e) => e.id === 288);
+    // Jump Ch1 -> Ch5, then jump backwards Ch5 -> Ch2: id=288 MUST load exact target chapter without maxDoneIdx hijack
+    const sd = { 主角: { 任务: { '当前主线·序章': { 状态: '已完成' }, '当前主线·第一章': { 状态: '进行中' }, 清剿角兔: { 状态: '进行中' } } } };
+    dlcMod.applyMainChapterToStatData(sd, true, dlcMod.MAIN_CHAPTERS[5]);
+    assert.strictEqual(sd.主角.任务['当前主线·序章'], undefined, 'P56-C1 failed: old completed chapter must be removed on jump');
+    assert.strictEqual(sd.主角.任务['当前主线·第一章'], undefined, 'P56-C1 failed: old active chapter must be removed on jump');
+    assert.strictEqual(sd.主角.任务['清剿角兔'].状态, '进行中', 'Side quests must stay untouched');
+    const runCh5 = await evalAsyncEjs288(e288.content, sd);
+    assert.deepStrictEqual(runCh5.loaded, ['当前主线·第五章'], 'P56-C1 failed: id=288 did not load Ch5 after Ch1->Ch5 jump');
+    assert.strictEqual(dlcMod.inspectEntriesState(wb, sd).activeChapterIdx, 5);
+
+    dlcMod.applyMainChapterToStatData(sd, true, dlcMod.MAIN_CHAPTERS[2]);
+    const runCh2 = await evalAsyncEjs288(e288.content, sd);
+    assert.deepStrictEqual(runCh2.loaded, ['当前主线·第二章'], 'P56-C1 failed: id=288 did not load Ch2 after Ch5->Ch2 backward jump');
+    assert.strictEqual(dlcMod.inspectEntriesState(wb, sd).activeChapterIdx, 2);
+
+    // Switch back to Sandbox mode -> mainEnabled=false, activeChapterIdx=-1, resumedChapterIdx=2, side quest intact
+    dlcMod.applyMainChapterToEntries(wb, false, 0);
+    dlcMod.applyMainChapterToStatData(sd, false, null);
+    const stSand = dlcMod.inspectEntriesState(wb, sd);
+    assert.strictEqual(stSand.mainEnabled, false);
+    assert.strictEqual(stSand.activeChapterIdx, -1);
+    assert.strictEqual(stSand.resumedChapterIdx, 2, 'P56R2-m2 failed: paused chapter idx should be preserved for master toggle resume');
+    assert.strictEqual(sd.主角.任务['当前主线·第二章'].状态, '已暂停');
+    assert.strictEqual(sd.主角.任务['清剿角兔'].状态, '进行中');
+
+    // Verify walkBack:true is passed to core.mvu.mutate in DLC controller
+    const dlcCode = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-dlc-chapter-ctrl.js'), 'utf8');
+    assert.ok(dlcCode.includes('{ walkBack: true }'), 'P56-m2 failed: DLC controller must pass walkBack:true to core.mvu.mutate');
+
+    // Verify all 7 legacy scripts migrated with dynamic __getV4Core() (P56-M3)
+    const scripts = card40.data.extensions.tavern_helper.scripts;
+    const expectedMigrated = [
+      ['自动升级脚本', 'v4/scripts/levelup.js'],
+      ['叙事减负自动化脚本', 'v4/scripts/narrative-offload.js'],
+      ['职业特性注入器', 'v4/scripts/job-traits.js'],
+      ['动态势力控制器', 'v4/scripts/dynamic-factions.js'],
+      ['紧张度', 'v4/scripts/tension.js'],
+      ['世界状态', 'v4/scripts/world-state.js'],
+      ['产业结算脚本', 'v4/scripts/industry-settle.js'],
+      ['DLC与主线控制台', 'v4/scripts/iseria-dlc-chapter-ctrl.js'],
+    ];
+    for (const [name, rel] of expectedMigrated) {
+      const s = scripts.find((x) => x.name === name);
+      assert.ok(s && s.content.includes(rel), 'Script not migrated: ' + name);
+      assert.ok(s.content.length < 3200, 'Migrated script loader unexpectedly bloated: ' + name);
+      const diskPath = path.join(YISELIYA_ROOT, 'dist', '伊瑟利亚', 'v4_build', rel.replace(/^v4\//, ''));
+      assert.ok(fs.existsSync(diskPath), 'Missing built migrated script: ' + diskPath);
+      if (name !== 'DLC与主线控制台') {
+        const diskSrc = fs.readFileSync(diskPath, 'utf8');
+        assert.ok(diskSrc.includes('function __getV4Core()'), 'P56-M3 failed: missing dynamic __getV4Core in ' + rel);
+        assert.ok(!diskSrc.includes('const __V4_CORE__'), 'P56-M3 failed: static __V4_CORE__ remains in ' + rel);
+      }
+    }
+
+    // P56-M3: job-traits.js must resolve dotted martial job '战士·重甲' to LIB['战士'] instead of returning '战士·重甲'
+    const jtCode = fs.readFileSync(path.join(YISELIYA_ROOT, 'dist', '伊瑟利亚', 'v4_build', 'scripts', 'job-traits.js'), 'utf8');
+    assert.ok(jtCode.includes('if (_k && LIB[_k]) return _k;'), 'P56-M3 failed: job-traits.js missing LIB[_k] guard');
+    let capturedOnUpdate = null;
+    const { ctx: jtCtx } = loadCoreInSandbox({
+      $: (fn) => fn(),
+      waitGlobalInitialized: async () => {},
+      eventOn(_ev, fn) { capturedOnUpdate = fn; },
+      Mvu: { events: { VARIABLE_UPDATE_ENDED: 'ev' } },
+      toastr: { info() {} },
+    });
+    vm.runInNewContext(jtCode, jtCtx, { filename: 'job-traits.js' });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(typeof capturedOnUpdate === 'function', 'job-traits.js did not register VARIABLE_UPDATE_ENDED handler');
+    const jtStat = { 主角: { 基础状态: { 职业信息: { '战士·重甲': { 等级: 3 } } } } };
+    capturedOnUpdate({ stat_data: jtStat });
+    const injectedTraits = jtStat.主角.基础状态.职业信息['战士·重甲'].职业特性;
+    assert.ok(Array.isArray(injectedTraits) && injectedTraits.some((t) => t.名称 === '借机反击' && t.来源 === '系统预设'),
+      'P56-M3 failed: 战士·重甲 did not receive 战士 preset traits (借机反击)');
+  });
+
+  await test('Phase 6: Opening Hall 4.0 (P56-C4), 7-Tab Codex (P56-C3/M1), Audio (P56-M2/m3), Status Bar (P56-M4) & Core.dock (P56-m1)', () => {
+    const card40 = JSON.parse(fs.readFileSync(CARD_40_PATH, 'utf8'));
+    const open40Path = path.join(YISELIYA_ROOT, 'dist', '伊瑟利亚', 'v4_build', 'panels', 'opening_40.html');
+    assert.ok(fs.existsSync(open40Path), 'Missing opening_40.html');
+    const openHtml = fs.readFileSync(open40Path, 'utf8');
+    assert.ok(openHtml.includes("'伊瑟利亚4.0', '伊瑟利亚大陆4.0'"), 'opening_40.html missing 4.0 worldbook name');
+    assert.ok(openHtml.includes('iseria-v4-opening-patch'), 'opening_40.html missing 4.0 patch');
+    // P56-C4 assertions on built opening_40.html
+    assert.ok(!openHtml.includes('(includeQuest ? "当前主线为序章。" : "")'), 'P56-C4 failed: hardcoded prologue header still in opening_40.html');
+    assert.ok(openHtml.includes('window.__ISERIA_OPENING40__.getSelectedChapterInfo'), 'P56-C4 failed: missing dynamic chapter info in submitCC');
+    assert.ok(openHtml.includes('window.__ISERIA_OPENING40__.syncChapterToStat'), 'P56-C4 failed: missing syncChapterToStat in submitCC');
+    assert.ok(openHtml.includes('window.__ISERIA_OPENING40__.onIncludeQuestToggle'), 'P56-C4 failed: missing unified #include-quest toggle route');
+    assert.ok(!openHtml.includes("\n        toggleMainQuestEntry(document.getElementById('include-quest').checked);"), 'P56-C4 failed: unguarded init toggleMainQuestEntry still runs');
+
+    const openingRe = card40.data.extensions.regex_scripts.find((r) => r.scriptName === '开局');
+    assert.ok(openingRe && openingRe.replaceString.includes('v4/panels/opening_40.html'), '开局 regex must point to opening_40.html');
+
+    // Verify ALL role portrait files exist on disk (0 x 404) & test syncChapterToStat for Ch5
+    const openPatch = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'panels', 'opening_40_patch.js'), 'utf8');
+    const fakeChSel = { value: '5' };
+    const opWin = {
+      document: {
+        readyState: 'loading',
+        addEventListener() {},
+        getElementById(id) { return id === 'v4-open-ch-sel' ? fakeChSel : null; },
+      },
+      setTimeout() {},
+    };
+    vm.runInNewContext(openPatch, { window: opWin, document: opWin.document, setTimeout: opWin.setTimeout, Object, String, RegExp, Array, Number, isNaN, console });
+    assert.strictEqual(opWin.__ISERIA_OPENING40__.getSelectedChapterLabel(), '第五章');
+    const openStat = { 主角: { 任务: { '当前主线·序章': { 状态: '已完成' } } } };
+    opWin.__ISERIA_OPENING40__.syncChapterToStat(openStat, true);
+    assert.strictEqual(openStat.主角.任务['当前主线·序章'], undefined);
+    assert.strictEqual(openStat.主角.任务['当前主线·第五章'].状态, '进行中');
+
+    const webAdvRoot = 'C:/Users/Administrator/.gemini/antigravity/scratch/iseria-web/adventure';
+    const roleMap = opWin.__ISERIA_OPENING40__.ROLE_PORTRAIT_MAP;
+    assert.ok(Object.keys(roleMap).length >= 45, 'Expected >= 45 mapped jobs');
+    for (const [job, pair] of Object.entries(roleMap)) {
+      assert.ok(fs.existsSync(path.join(webAdvRoot, 'assets/roles', pair.m)), `404 male portrait for ${job}: ${pair.m}`);
+      assert.ok(fs.existsSync(path.join(webAdvRoot, 'assets/roles', pair.f)), `404 female portrait for ${job}: ${pair.f}`);
+    }
+
+    // P56-M1 + P56R2-C1: 7-Tab Codex renders EJS gods/NPCs cleanly (ZERO empty skeletons / broken ages / IF leaks),
+    // includes slash-named Four Legends + 魔王·奥姆尼斯, hides disabled 880 Prequel spoilers by default, and renders prequel entries when unhidden
+    const codexMod = require(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-codex-audio.js'));
+    const liveSdWithRecruited = {
+      世界: { 日期: '圣光历1497年5月1日' },
+      同伴: { 瓦伦: { 姓名: '瓦伦·弗拉克拉' }, 艾莉卡: { 姓名: '艾莉卡·冯·艾森' } },
+    };
+    const buckets = codexMod.classifyWorldbookEntries(card40.data.character_book.entries, { statData: liveSdWithRecruited });
+    for (const cat of codexMod.CODEX_CATEGORIES) {
+      assert.ok(buckets[cat.id] && buckets[cat.id].length >= 5, `Codex category "${cat.id}" too sparse: ${(buckets[cat.id] || []).length}`);
+      for (const item of buckets[cat.id]) {
+        assert.ok(!/^\[\]:/m.test(item.body), `P56R2-C1 failed: empty god skeleton in ${item.fullName}`);
+        assert.ok(!/年龄:\s*岁/.test(item.body), `P56R2-C1 failed: stripped EJS age in ${item.fullName}`);
+        assert.ok(!/HP:\s*\|/.test(item.body), `P56R2-C1 failed: stripped EJS stat line in ${item.fullName}`);
+      }
+    }
+    const solion = buckets.gods.find((g) => g.fullName === '神明/圣光神·索利昂');
+    assert.ok(solion && solion.body.includes('七翼人形') && solion.body.includes('强神'), 'P56R2-C1 failed: 圣光神·索利昂 EJS did not render');
+    const totem = buckets.gods.find((g) => g.fullName === '神明/图腾诸神');
+    assert.ok(totem && !totem.body.includes('终焉纪元IF线'), 'P56R2-C1 failed: 图腾诸神 leaked 终焉纪元IF线 in 1497 mode');
+
+    const peopleNames = buckets.people.map((x) => x.fullName);
+    const peopleTitles = buckets.people.map((x) => x.title);
+    for (const mustHave of ['艾莉卡·冯·艾森/勇者候选', '莉莉丝·诺恩/魔女候选', '伊利亚·艾尔诺尔/贤者候选', '科里维坦·库尔德/神龙候选', '魔王·奥姆尼斯']) {
+      assert.ok(peopleNames.includes(mustHave), 'P56-M1 failed: missing from Codex people: ' + mustHave);
+    }
+    assert.ok(peopleTitles.includes('艾莉卡·冯·艾森 · 勇者候选'), 'P56-M1 failed: slash title should keep character name');
+    assert.ok(!peopleNames.some((n) => n.startsWith('角色/前传·')), 'P56-M1 failed: disabled 880 prequel character leaked into Codex');
+    assert.ok(!buckets.gods.some((g) => g.fullName === '神明/丰收与四季之神·奥雷利亚'), 'P56-M1 failed: disabled prequel god leaked into Codex');
+    const allBuckets = codexMod.classifyWorldbookEntries(card40.data.character_book.entries, { hideDisabledDlc: false, statData: liveSdWithRecruited });
+    assert.ok(allBuckets.people.some((x) => x.fullName.startsWith('角色/前传·')), 'hideDisabledDlc=false should reveal prequel entries');
+    const pqGod = allBuckets.gods.find((g) => g.fullName === '神明/丰收与四季之神·奥雷利亚');
+    assert.ok(pqGod && pqGod.body.includes('奥雷利亚') && !/^\[\]:/m.test(pqGod.body), 'P56R2-C1 failed: prequel god did not render cleanly when unhidden');
+
+    // P56R2-m1: 14/17 Heroic Spirits with portrait assets resolve cleanly in proseRuntime.resolveUnifiedAvatar
+    const { core: prCore, ctx: prCtx } = loadCoreInSandbox();
+    const proseRtCode = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'widgets', 'prose-runtime.js'), 'utf8');
+    vm.runInNewContext(proseRtCode, prCtx, { filename: 'prose-runtime.js' });
+    const spiritHits = buckets.spirits.filter((sp) => !!prCore.proseRuntime.resolveUnifiedAvatar(sp.title, sp.fullName));
+    assert.ok(spiritHits.length >= 14, `P56R2-m1 failed: expected >= 14 Heroic Spirit avatars matched, got ${spiritHits.length}`);
+
+    // P56-C3 / P56-M2 / P56-m3 static structure checks on iseria-codex-audio.js
+    const codexSrc = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'scripts', 'iseria-codex-audio.js'), 'utf8');
+    assert.ok(codexSrc.includes('function ensureCodexShell()') && codexSrc.includes('compositionstart'), 'P56-C3 failed: Codex search input must live in static shell with IME support');
+    assert.ok(codexSrc.includes('function applyVolumeLive(') && codexSrc.includes('iv4a-vol-label'), 'P56-M2 failed: Volume slider must live-update masterGain & label without rebuilding synth');
+    assert.ok(codexSrc.includes('preset.pulseHz > 0') && codexSrc.includes("core.bus.on('eco:updated'"), 'P56-m3 failed: missing pulseHz LFO or eco:updated listener');
+
+    // P56-M4: Status bar top action bar flows cleanly above .jrpg-world-bar
+    const sbPatchSrc = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'panels', 'status_bar_40_patch.js'), 'utf8');
+    assert.ok(sbPatchSrc.includes('v4-top-action-bar') && sbPatchSrc.includes('.jrpg-status-wrapper .jrpg-world-bar{padding-right:0 !important;}'), 'P56-M4 failed: missing top bar flow fix');
+
+    // P56-m1: Core.dock uses textContent for label escaping (zero innerHTML with label)
+    const coreSrc = fs.readFileSync(path.join(YISELIYA_ROOT, 'v4', 'core', 'iseria-core.js'), 'utf8');
+    assert.ok(!coreSrc.includes('<span class="iv4d-tip">${item.label}</span>'), 'P56-m1 failed: unescaped item.label in innerHTML');
+    assert.ok(coreSrc.includes('tip.textContent = String(item.label || item.id)'), 'P56-m1 failed: dock tooltip should use textContent');
+
+    // Verify 6 ambient scene detection
+    assert.strictEqual(codexMod.detectAmbientScene({ $flags: { sceneMode: 'combat' } }), 'combat');
+    assert.strictEqual(codexMod.detectAmbientScene({ 世界: { 当前地点: '圣光大教堂' } }), 'cathedral');
+    assert.strictEqual(codexMod.detectAmbientScene({ 世界: { 当前位置: '尼弗海姆·霜牙城' } }), 'frost');
+    assert.strictEqual(codexMod.detectAmbientScene({ 世界: { 当前位置: '卡兰蒂亚·梅萨利亚港' } }), 'sea');
+    assert.strictEqual(codexMod.detectAmbientScene({ 世界: { 当前地点: '旧钟旅店' } }), 'tavern');
+    assert.strictEqual(codexMod.detectAmbientScene({ 世界: { 当前位置: '无名荒野' } }), 'wilds');
+
+    // Verify Core.dock registration & cleanup
+    const { core } = loadCoreInSandbox();
+    const off = core.dock.registerButton({ id: 'test-btn', icon: '✦', label: '<img onerror=alert(1)>', order: 10 });
+    assert.ok(core.dock.list().includes('test-btn'));
+    off();
+    assert.ok(!core.dock.list().includes('test-btn'));
+  });
+
   console.log(`\nResult: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 })();

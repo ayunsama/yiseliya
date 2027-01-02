@@ -7481,6 +7481,8 @@ window.__SB40_HOST__ = {
       '.v4-eq-dlg-foot{margin-top:14px;display:flex;justify-content:flex-end;gap:8px;}',
       '.v4-rename-btn{margin-left:8px;padding:2px 8px;font-size:11px;border-radius:4px;cursor:pointer;border:1px solid #a6854c;background:#f5ead2;color:#5a4120;vertical-align:middle;}',
       '.v4-rename-btn:hover{background:#e7d2a3;}',
+      '.v4-top-action-bar{position:static !important;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-bottom:8px;z-index:20;}',
+      '.jrpg-status-wrapper .jrpg-world-bar{padding-right:0 !important;}',
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
   }
@@ -7609,8 +7611,67 @@ window.__SB40_HOST__ = {
     return typeof fallbackFn === 'function' ? fallbackFn(name) : '';
   }
 
+  function installTopShortcuts() {
+    var editBtn = document.getElementById('btn-open-editor');
+    var bar = editBtn && editBtn.parentNode;
+    if (!bar || bar.querySelector('#btn-v4-dlc-ctrl')) return;
+
+    function getParentCore() {
+      try {
+        if (window.parent && window.parent.__ISERIA_CORE__) return window.parent.__ISERIA_CORE__;
+      } catch (_e) {}
+      return window.__ISERIA_CORE__ || null;
+    }
+
+    var dlcBtn = document.createElement('button');
+    dlcBtn.id = 'btn-v4-dlc-ctrl';
+    dlcBtn.type = 'button';
+    dlcBtn.className = 'jrpg-global-edit-btn';
+    dlcBtn.style.cssText = 'position:static;background:linear-gradient(135deg,#7a5320,#523612);border-color:#d4a548;';
+    dlcBtn.title = '打开伊瑟利亚 4.0 DLC 与 23 章主线控制中心';
+    dlcBtn.textContent = '🎛 DLC/主线';
+    dlcBtn.addEventListener('click', function () {
+      var core = getParentCore();
+      if (core && core.dlcCtrl && typeof core.dlcCtrl.open === 'function') {
+        core.dlcCtrl.open();
+      } else if (window.toastr) {
+        window.toastr.info('DLC 与主线控制台尚未就绪，请确认已启用「DLC与主线控制台」脚本', '伊瑟利亚 4.0');
+      }
+    });
+
+    var codexBtn = document.createElement('button');
+    codexBtn.id = 'btn-v4-codex';
+    codexBtn.type = 'button';
+    codexBtn.className = 'jrpg-global-edit-btn';
+    codexBtn.style.cssText = 'position:static;background:linear-gradient(135deg,#4b3b66,#2f2445);border-color:#a58fd4;';
+    codexBtn.title = '打开伊瑟利亚 4.0 随身典籍（神明/英灵/势力/种族/迷宫/传说装备独立图鉴）';
+    codexBtn.textContent = '📖 典籍';
+    codexBtn.addEventListener('click', function () {
+      var core = getParentCore();
+      if (core && core.codex40 && typeof core.codex40.open === 'function') {
+        core.codex40.open();
+      } else if (window.toastr) {
+        window.toastr.info('随身典籍 4.0 尚未就绪，请确认已启用「随身典籍与音景」脚本', '伊瑟利亚 4.0');
+      }
+    });
+
+    bar.classList.add('v4-top-action-bar');
+    bar.style.position = 'static';
+    bar.style.top = '';
+    bar.style.right = '';
+    bar.style.display = 'flex';
+    bar.style.flexWrap = 'wrap';
+    bar.style.justifyContent = 'flex-end';
+    bar.style.gap = '6px';
+    bar.style.marginBottom = '8px';
+
+    bar.insertBefore(codexBtn, editBtn);
+    bar.insertBefore(dlcBtn, codexBtn);
+  }
+
   function refreshHeroTitleAndRename() {
     injectV4Styles();
+    installTopShortcuts();
     var nameSpan = document.querySelector('.jrpg-profile-name');
     if (!nameSpan) return;
     var all = readAllVars();

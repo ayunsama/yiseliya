@@ -105,6 +105,7 @@
     '维森特': 'assets/npc/vincent_kaland.webp',
     '奥姆尼斯': 'assets/demon/phase1.webp',
     '魔王奥姆尼斯': 'assets/demon/phase1.webp',
+    '魔王·奥姆尼斯': 'assets/demon/phase1.webp',
   };
 
   function resolveSceneName(loc) {
@@ -119,6 +120,8 @@
     return '';
   }
 
+  const UNIFIED_AVATAR_KEYS_DESC = Object.keys(UNIFIED_AVATARS).sort((a, b) => b.length - a.length);
+
   function resolveUnifiedAvatar(rawName, altName) {
     const candidates = [rawName, altName]
       .filter(Boolean)
@@ -127,6 +130,12 @@
       if (UNIFIED_AVATARS[c]) return UNIFIED_AVATARS[c];
       const first = c.split(/[·・\s（(]/)[0];
       if (first && UNIFIED_AVATARS[first]) return UNIFIED_AVATARS[first];
+      const dotParts = c.split(/[·・]/).map((p) => p.trim()).filter(Boolean);
+      const last = dotParts.length > 1 ? dotParts[dotParts.length - 1] : '';
+      if (last && UNIFIED_AVATARS[last]) return UNIFIED_AVATARS[last];
+      for (const k of UNIFIED_AVATAR_KEYS_DESC) {
+        if (k.length >= 2 && c.endsWith(k)) return UNIFIED_AVATARS[k];
+      }
     }
     return '';
   }

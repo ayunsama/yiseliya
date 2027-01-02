@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <style>
-        
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+SC:wght@400;700&display=swap');
+
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
@@ -120,7 +121,8 @@
         .attr-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 8px 0; }
         .attr-cell { text-align: center; padding: 6px 2px; border: 1px solid #c0a870; border-radius: 3px; background: rgba(180,150,100,0.1); }
         .attr-label { font-size: 10px; color: #7a6040; }
-        .attr-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+        .attr-val { font-size: 15px; font-weight: 700; margin-top: 2px; color: #3a2a18; line-height: 1.15; }
+        .attr-mod { font-size: 10px; font-weight: 600; margin-top: 1px; line-height: 1.1; }
         .v-pos { color: #1a5a8a; }
         .v-neg { color: #8b2020; }
         .v-zero { color: #9a8a70; }
@@ -457,15 +459,19 @@
         function pickAttrs(t) {
             var at = t.match(/\[属性\|力量([^\|]+)\|敏捷([^\|]+)\|体质([^\|]+)\|智力([^\|]+)\|感知([^\|]+)\|魅力([^\]]+)\]/);
             if (at) {
-                return {str:parseInt(at[1],10)||0,dex:parseInt(at[2],10)||0,con:parseInt(at[3],10)||0,int:parseInt(at[4],10)||0,wis:parseInt(at[5],10)||0,cha:parseInt(at[6],10)||0};
+                var rawList = [at[1], at[2], at[3], at[4], at[5], at[6]];
+                var signedA = rawList.some(function(s){ return /^\s*[+\-]\s*\d/.test(String(s || '')); });
+                return {str:parseInt(at[1],10)||0,dex:parseInt(at[2],10)||0,con:parseInt(at[3],10)||0,int:parseInt(at[4],10)||0,wis:parseInt(at[5],10)||0,cha:parseInt(at[6],10)||0,_signed:signedA};
             }
             var am = t.match(/\[属性\|([^\]]+)\]/) || t.match(/(?:^|[\n|])\s*属性\s*[:：]\s*([^\r\n\]]+)/);
             var src = am ? am[1] : t;
+            var signedB = false;
             var getOne = function(k) {
-                var km = src.match(new RegExp(k + '\\s*[:：]?\\s*(-?\\d+)'));
+                var km = src.match(new RegExp(k + '\\s*[:：]?\\s*([+\\-]?\\d+)'));
+                if (km && /^[+\-]/.test(km[1])) signedB = true;
                 return km ? (parseInt(km[1], 10) || 0) : 0;
             };
-            return { str: getOne('力量'), dex: getOne('敏捷'), con: getOne('体质'), int: getOne('智力'), wis: getOne('感知'), cha: getOne('魅力') };
+            return { str: getOne('力量'), dex: getOne('敏捷'), con: getOne('体质'), int: getOne('智力'), wis: getOne('感知'), cha: getOne('魅力'), _signed: signedB };
         }
 
         function detectType(d) {
@@ -718,6 +724,31 @@
         function fmod(v){return v>0?'+'+v:v.toString();}
         function vc(v){return v>0?'v-pos':v<0?'v-neg':'v-zero';}
         function affc(v){return v>=70?'aff-hi':v>=40?'aff-md':'aff-lo';}
+        function isAttrModMode(attr){
+            var vals=[attr.str||0,attr.dex||0,attr.con||0,attr.int||0,attr.wis||0,attr.cha||0];
+            var maxV=Math.max.apply(null,vals),minV=Math.min.apply(null,vals);
+            if(minV<0)return true;
+            if(attr._signed&&maxV<=10)return true;
+            if(maxV>0&&maxV<=5)return true;
+            return false;
+        }
+        function renderAttrGrid(attr){
+            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
+            var modOnly=isAttrModMode(attr);
+            var h='<div class="attr-grid">';
+            for(var i=0;i<6;i++){
+                var v=attr[ak[i]]||0;
+                if(modOnly){
+                    h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';
+                }else if(v===0){
+                    h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val v-zero">—</div><div class="attr-mod v-zero">0</div></div>';
+                }else{
+                    var m=Math.floor((v-10)/2);
+                    h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val">'+v+'</div><div class="attr-mod '+vc(m)+'">'+fmod(m)+'</div></div>';
+                }
+            }
+            return h+'</div>';
+        }
 
         /* ===== 奥义 / 权能 渲染块（史诗级大招 / 传说级法则之力） ===== */
         // ougis: 单行字符串数组，形如 "奥义名: 效果" 或 "奥义名（限定）: 效果"
@@ -1139,10 +1170,7 @@
             h+='<div class="tri-cell"><div class="tri-label">先攻</div><div class="tri-val">'+fmod(d.init)+'</div></div>';
             h+='</div>';
             h+='<div class="sec-head">◆ 属性修正</div>';
-            h+='<div class="attr-grid">';
-            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
-            for(var i=0;i<6;i++){var v=d.attr[ak[i]];h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';}
-            h+='</div>';
+            h+=renderAttrGrid(d.attr);
             if(d.attacks.length>0){h+='<div class="sec-head">◆ 攻击方式</div>';for(var j=0;j<d.attacks.length;j++){var a=d.attacks[j];h+='<div class="atk-block"><div class="atk-top"><span class="atk-name">'+a.name+'</span><span class="atk-type-tag">'+a.type+'</span></div>';h+='<div class="atk-nums"><span>命中 <strong>'+a.hit+'</strong></span><span>伤害 <strong>'+a.dmg+'</strong></span></div>';if(a.eff)h+='<div class="atk-eff">'+a.eff+'</div>';h+='</div>';}}
             if(d.abilities.length>0){h+='<div class="sec-head">◆ 特殊能力</div>';for(var k=0;k<d.abilities.length;k++){var b=d.abilities[k];h+='<div class="abl-block"><div class="abl-name">✦ '+b.name+'</div><div class="abl-desc">'+b.desc+'</div></div>';}}
 if(d.ougis.length>0){h+=ougiBlockList(d.ougis,'ougi-sec','✧ 奥义','ougi-name','ougi-desc');}
@@ -1195,10 +1223,7 @@ if(d.mechanics&&d.mechanics.length>0){h+=mechBlockList(d.mechanics,'mech-sec','�
             h+='<div class="tri-cell"><div class="tri-label">等阶</div><div class="tri-val">'+(d.itier||'普通')+'</div></div>';
             h+='</div>';
             h+='<div class="sec-head">◆ 属性修正</div>';
-            h+='<div class="attr-grid">';
-            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
-            for(var i=0;i<6;i++){var v=d.attr[ak[i]];h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';}
-            h+='</div>';
+            h+=renderAttrGrid(d.attr);
             if(d.attacks.length>0){h+='<div class="sec-head">◆ 集群攻击</div>';for(var j=0;j<d.attacks.length;j++){var a=d.attacks[j];h+='<div class="atk-block"><div class="atk-top"><span class="atk-name">'+a.name+'</span><span class="atk-type-tag">'+a.type+'</span></div>';h+='<div class="atk-nums"><span>命中 <strong>'+a.hit+'</strong></span><span>伤害 <strong>'+a.dmg+'</strong></span></div>';if(a.eff)h+='<div class="atk-eff">'+a.eff+'</div>';h+='</div>';}}
             if(smart && d.tactics.length>0){h+='<div class="sec-head">◆ 战术</div>';for(var t=0;t<d.tactics.length;t++){var tc=d.tactics[t];h+='<div class="abl-block"><div class="abl-name">⛨ '+tc.name+'</div><div class="abl-desc">'+tc.desc+'</div></div>';}}
             if(d.abilities.length>0){h+='<div class="sec-head">◆ 特殊能力</div>';for(var k=0;k<d.abilities.length;k++){var b=d.abilities[k];h+='<div class="abl-block"><div class="abl-name">✦ '+b.name+'</div><div class="abl-desc">'+b.desc+'</div></div>';}}
@@ -1276,10 +1301,7 @@ if(d.mechanics&&d.mechanics.length>0){h+=mechBlockList(d.mechanics,'mech-sec','�
             h+='</div>';
 
             /* 属性 */
-            h+='<div class="attr-grid">';
-            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
-            for(var j=0;j<6;j++){var v=d.attr[ak[j]];h+='<div class="attr-cell"><div class="attr-label">'+an[j]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';}
-            h+='</div>';
+            h+=renderAttrGrid(d.attr);
 
             /* 攻击 */
             if(d.attacks.length>0){
@@ -1396,10 +1418,7 @@ if(d.mechanics&&d.mechanics.length>0){h+=mechBlockList(d.mechanics,'mech-sec','�
             h+='</div>';
 
             h+='<div class="sec-head">◆ 属性修正</div>';
-            h+='<div class="attr-grid">';
-            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
-            for(var i=0;i<6;i++){var v=d.attr[ak[i]];h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';}
-            h+='</div>';
+            h+=renderAttrGrid(d.attr);
 
             if(d.attacks.length>0){h+='<div class="sec-head">◆ 攻击方式</div>';for(var j=0;j<d.attacks.length;j++){var a=d.attacks[j];h+='<div class="atk-block"><div class="atk-top"><span class="atk-name">'+a.name+'</span><span class="atk-type-tag">'+a.type+'</span></div>';h+='<div class="atk-nums"><span>命中 <strong>'+a.hit+'</strong></span><span>伤害 <strong>'+a.dmg+'</strong></span></div>';if(a.eff)h+='<div class="atk-eff">'+a.eff+'</div>';h+='</div>';}}
             if(d.abilities.length>0){h+='<div class="sec-head">◆ 特殊能力</div>';for(var k=0;k<d.abilities.length;k++){var b=d.abilities[k];h+='<div class="abl-block"><div class="abl-name">✦ '+b.name+'</div><div class="abl-desc">'+b.desc+'</div></div>';}}
@@ -1500,10 +1519,7 @@ if(d.mechanics&&d.mechanics.length>0){h+=mechBlockList(d.mechanics,'mech-sec','�
             h+='</div>';
 
             h+='<div class="sec-head">◆ 属性修正</div>';
-            h+='<div class="attr-grid">';
-            var an=['力','敏','体','智','感','魅'],ak=['str','dex','con','int','wis','cha'];
-            for(var i=0;i<6;i++){var v=d.attr[ak[i]];h+='<div class="attr-cell"><div class="attr-label">'+an[i]+'</div><div class="attr-val '+vc(v)+'">'+fmod(v)+'</div></div>';}
-            h+='</div>';
+            h+=renderAttrGrid(d.attr);
 
             if(d.attacks.length>0){h+='<div class="sec-head">◆ 攻击方式</div>';for(var j=0;j<d.attacks.length;j++){var a=d.attacks[j];h+='<div class="atk-block"><div class="atk-top"><span class="atk-name">'+a.name+'</span><span class="atk-type-tag">'+a.type+'</span></div>';h+='<div class="atk-nums"><span>命中 <strong>'+a.hit+'</strong></span><span>伤害 <strong>'+a.dmg+'</strong></span></div>';if(a.eff)h+='<div class="atk-eff">'+a.eff+'</div>';h+='</div>';}}
             if(d.abilities.length>0){h+='<div class="sec-head">◆ 特殊能力</div>';for(var k=0;k<d.abilities.length;k++){var b=d.abilities[k];h+='<div class="abl-block"><div class="abl-name">✦ '+b.name+'</div><div class="abl-desc">'+b.desc+'</div></div>';}}

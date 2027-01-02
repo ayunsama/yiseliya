@@ -483,6 +483,7 @@
       for (const id of Array.from(_moduleRegistry.keys())) {
         modules.unregister(id);
       }
+      try { if (typeof dock !== 'undefined' && dock.destroy) dock.destroy(); } catch (_e) {}
     },
 
     list() {
@@ -1015,6 +1016,161 @@
     },
   };
 
+  // ========== 9. 统一右下角 4.0 悬浮工具匣 (Core.dock) ==========
+  const _dockButtons = new Map();
+  let _dockRoot = null;
+  let _dockStyle = null;
+  let _dockCollapsed = false;
+
+  const DOCK_CSS = `
+#iseria-v4-dock{
+  position:fixed; right:14px; bottom:74px; z-index:99982;
+  display:flex; flex-direction:column; align-items:flex-end; gap:6px;
+  font-family:"Noto Serif SC","Songti SC",serif; user-select:none;
+}
+#iseria-v4-dock .iv4d-tray{
+  display:flex; flex-direction:column; gap:6px; padding:6px; border-radius:26px;
+  background:rgba(36,26,15,.88); border:1.5px solid rgba(196,156,74,.65);
+  box-shadow:0 8px 28px rgba(16,10,4,.55); backdrop-filter:blur(6px);
+  transition:opacity .18s ease, transform .18s ease;
+}
+#iseria-v4-dock.collapsed .iv4d-tray{ display:none; }
+#iseria-v4-dock .iv4d-btn{
+  width:40px; height:40px; border-radius:50%; cursor:pointer; position:relative;
+  border:1.5px solid rgba(204,164,84,.72); color:#f6ecd4; font-size:18px;
+  background:radial-gradient(circle at 35% 30%, #6b4e26, #362512);
+  box-shadow:0 3px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,238,190,.3);
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+#iseria-v4-dock .iv4d-btn:hover{
+  transform:scale(1.08); border-color:#f0cf82; box-shadow:0 4px 16px rgba(212,165,68,.55);
+}
+#iseria-v4-dock .iv4d-btn.active{
+  border-color:#ffd778; background:radial-gradient(circle at 35% 30%, #a8762c, #5d3e14);
+}
+#iseria-v4-dock .iv4d-btn .iv4d-tip{
+  position:absolute; right:48px; top:50%; transform:translateY(-50%);
+  padding:3px 9px; border-radius:5px; white-space:nowrap; pointer-events:none;
+  background:rgba(28,20,11,.94); color:#f5e7c4; font-size:11.5px; letter-spacing:1px;
+  border:1px solid rgba(196,156,74,.55); opacity:0; transition:opacity .14s ease;
+}
+#iseria-v4-dock .iv4d-btn:hover .iv4d-tip{ opacity:1; }
+#iseria-v4-dock .iv4d-toggle{
+  width:34px; height:24px; border-radius:12px; cursor:pointer;
+  border:1px solid rgba(196,156,74,.65); background:rgba(46,33,18,.9);
+  color:#e4c377; font-size:11px; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.4);
+}
+`;
+
+  function _ensureDockDom() {
+    const pdoc = env.pdoc;
+    if (!pdoc || typeof pdoc.createElement !== 'function' || !pdoc.body) return null;
+    if (!_dockStyle || !_dockStyle.parentNode) {
+      const staleStyle = typeof pdoc.getElementById === 'function' ? pdoc.getElementById('iseria-v4-dock-css') : null;
+      if (staleStyle && staleStyle.parentNode) staleStyle.parentNode.removeChild(staleStyle);
+      _dockStyle = pdoc.createElement('style');
+      _dockStyle.id = 'iseria-v4-dock-css';
+      _dockStyle.textContent = DOCK_CSS;
+      (pdoc.head || pdoc.documentElement).appendChild(_dockStyle);
+    }
+    if (!_dockRoot || !_dockRoot.parentNode) {
+      const staleRoot = typeof pdoc.getElementById === 'function' ? pdoc.getElementById('iseria-v4-dock') : null;
+      if (staleRoot && staleRoot.parentNode) staleRoot.parentNode.removeChild(staleRoot);
+      _dockRoot = pdoc.createElement('div');
+      _dockRoot.id = 'iseria-v4-dock';
+      const tray = pdoc.createElement('div');
+      tray.className = 'iv4d-tray';
+      const toggle = pdoc.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'iv4d-toggle';
+      toggle.title = '收起/展开伊瑟利亚 4.0 工具匣';
+      toggle.textContent = '▾';
+      toggle.addEventListener('click', () => {
+        _dockCollapsed = !_dockCollapsed;
+        _dockRoot.classList.toggle('collapsed', _dockCollapsed);
+        toggle.textContent = _dockCollapsed ? '✦' : '▾';
+      });
+      _dockRoot.appendChild(tray);
+      _dockRoot.appendChild(toggle);
+      pdoc.body.appendChild(_dockRoot);
+    }
+    return _dockRoot;
+  }
+
+  function _renderDockButtons() {
+    const rootEl = _ensureDockDom();
+    if (!rootEl) return;
+    const pdoc = env.pdoc;
+    const tray = rootEl.querySelector('.iv4d-tray');
+    if (!tray) return;
+    tray.innerHTML = '';
+    const sorted = Array.from(_dockButtons.values()).sort((a, b) => (a.order || 50) - (b.order || 50));
+    for (const item of sorted) {
+      const btn = pdoc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'iv4d-btn' + (item.active ? ' active' : '');
+      btn.setAttribute('data-dock-id', item.id);
+      btn.appendChild(pdoc.createTextNode(String(item.icon || '✦')));
+      const tip = pdoc.createElement('span');
+      tip.className = 'iv4d-tip';
+      tip.textContent = String(item.label || item.id);
+      btn.appendChild(tip);
+      btn.addEventListener('click', () => {
+        if (typeof item.onClick === 'function') item.onClick(btn);
+      });
+      tray.appendChild(btn);
+    }
+    rootEl.style.display = sorted.length ? 'flex' : 'none';
+  }
+
+  const dock = {
+    registerButton(spec) {
+      if (!spec || !spec.id) return () => {};
+      _dockButtons.set(spec.id, {
+        id: spec.id,
+        icon: spec.icon || '✦',
+        label: spec.label || spec.id,
+        order: typeof spec.order === 'number' ? spec.order : 50,
+        active: !!spec.active,
+        onClick: spec.onClick,
+      });
+      _renderDockButtons();
+      return () => dock.unregisterButton(spec.id);
+    },
+    unregisterButton(id) {
+      _dockButtons.delete(id);
+      _renderDockButtons();
+    },
+    setActive(id, isActive) {
+      const item = _dockButtons.get(id);
+      if (!item) return;
+      item.active = !!isActive;
+      if (_dockRoot) {
+        const tray = _dockRoot.querySelector('.iv4d-tray');
+        if (tray && tray.children) {
+          for (const el of Array.from(tray.children)) {
+            if (el.getAttribute('data-dock-id') === id) {
+              el.classList.toggle('active', item.active);
+              break;
+            }
+          }
+        }
+      }
+    },
+    list() {
+      return Array.from(_dockButtons.keys());
+    },
+    destroy() {
+      _dockButtons.clear();
+      if (_dockRoot && _dockRoot.parentNode) _dockRoot.parentNode.removeChild(_dockRoot);
+      if (_dockStyle && _dockStyle.parentNode) _dockStyle.parentNode.removeChild(_dockStyle);
+      _dockRoot = null;
+      _dockStyle = null;
+    },
+  };
+
   // ========== 暴露 IseriaCore 实例 ==========
   const IseriaCore = {
     version: REGISTRY.version,
@@ -1027,6 +1183,7 @@
     scene,
     assets,
     loader,
+    dock,
     deepClone,
     _internal: { listeners: _listeners, get mvuQueue() { return _mvuQueue; } },
   };
@@ -1357,6 +1514,7 @@
     '维森特': 'assets/npc/vincent_kaland.webp',
     '奥姆尼斯': 'assets/demon/phase1.webp',
     '魔王奥姆尼斯': 'assets/demon/phase1.webp',
+    '魔王·奥姆尼斯': 'assets/demon/phase1.webp',
   };
 
   function resolveSceneName(loc) {
@@ -1371,6 +1529,8 @@
     return '';
   }
 
+  const UNIFIED_AVATAR_KEYS_DESC = Object.keys(UNIFIED_AVATARS).sort((a, b) => b.length - a.length);
+
   function resolveUnifiedAvatar(rawName, altName) {
     const candidates = [rawName, altName]
       .filter(Boolean)
@@ -1379,6 +1539,12 @@
       if (UNIFIED_AVATARS[c]) return UNIFIED_AVATARS[c];
       const first = c.split(/[·・\s（(]/)[0];
       if (first && UNIFIED_AVATARS[first]) return UNIFIED_AVATARS[first];
+      const dotParts = c.split(/[·・]/).map((p) => p.trim()).filter(Boolean);
+      const last = dotParts.length > 1 ? dotParts[dotParts.length - 1] : '';
+      if (last && UNIFIED_AVATARS[last]) return UNIFIED_AVATARS[last];
+      for (const k of UNIFIED_AVATAR_KEYS_DESC) {
+        if (k.length >= 2 && c.endsWith(k)) return UNIFIED_AVATARS[k];
+      }
     }
     return '';
   }
